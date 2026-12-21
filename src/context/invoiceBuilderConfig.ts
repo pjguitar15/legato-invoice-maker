@@ -12,6 +12,7 @@ export type InvoiceFormValues = {
   clientName: string
   eventVenue: string
   eventDate: string
+  eventDurationHours: string
   packageOnePrice: string
   transpoFeePrice: string
 }
@@ -38,6 +39,7 @@ export const createInitialFormValues = (): InvoiceFormValues => ({
   clientName: '',
   eventVenue: '',
   eventDate: '',
+  eventDurationHours: '6',
   packageOnePrice: '',
   transpoFeePrice: '',
 })

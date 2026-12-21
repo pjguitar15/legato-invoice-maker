@@ -82,10 +82,10 @@ const signatureAssetModules = import.meta.glob(
 ) as Record<string, string>
 const philsonSignature = Object.values(signatureAssetModules)[0]
 
-const terms = [
+const getTerms = (eventDurationHours: number) => [
   {
     title: 'Event Duration',
-    body: 'Our standard service covers up to 6 hours of event time, including programme proper and live performances. Additional hours will be charged at P2,000 per hour.',
+    body: `Our standard service covers up to ${eventDurationHours} ${eventDurationHours === 1 ? 'hour' : 'hours'} of event time, including programme proper and live performances. Additional hours will be charged at P2,000 per hour.`,
   },
   {
     title: 'Crew Meals',
@@ -625,7 +625,7 @@ const TermBlock = ({
   term,
 }: {
   index: number
-  term: (typeof terms)[number]
+  term: ReturnType<typeof getTerms>[number]
 }) => (
   <Box>
     <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
@@ -724,10 +724,12 @@ const buildDocumentBlocks = ({
   documentType,
   tableBlocks,
   edit,
+  eventDurationHours,
 }: Pick<DocumentContentProps, 'meta'> & {
   documentType: DocumentType
   tableBlocks: DocumentBlock[]
   edit: EditCallbacks
+  eventDurationHours: number
 }): DocumentBlock[] => {
   const documentTableBlocks = documentType === 'Acknowledgement Receipt'
     ? tableBlocks.map((block, index) => (
@@ -743,7 +745,7 @@ const buildDocumentBlocks = ({
       paginationBuffer: 12,
       keepWithNext: true,
     },
-    ...terms.map((term, index) => ({
+    ...getTerms(eventDurationHours).map((term, index) => ({
       id: `term-${index + 1}`,
       node: <TermBlock index={index} term={term} />,
       paginationBuffer: 28,
@@ -785,7 +787,7 @@ const ReviewInvoice = () => {
   const [searchParams] = useSearchParams()
   const template = packageId ? getPackageTemplate(packageId) : undefined
   const isCustomPackage = packageId === CUSTOM_PACKAGE_ID
-  const { activePackageId, formValues, sections, selectPackageTemplate } =
+  const { activePackageId, formValues, sections, selectPackageTemplate, handleFieldChange } =
     useInvoiceBuilder()
   const exportPageRefs = useRef<Array<HTMLDivElement | null>>([])
   const measureBlockRefs = useRef<Record<string, HTMLDivElement | null>>({})
@@ -799,6 +801,10 @@ const ReviewInvoice = () => {
       ? 'Acknowledgement Receipt'
       : 'Invoice'
   ))
+  const eventDurationHours = Number(formValues.eventDurationHours)
+  const invalidEventDuration =
+    documentType !== 'Acknowledgement Receipt' &&
+    (!Number.isFinite(eventDurationHours) || eventDurationHours <= 0)
   const acknowledgementService = (() => {
     const service = searchParams.get('service')
     return isAcknowledgementService(service) ? service : 'Sounds and Lights'
@@ -1080,8 +1086,9 @@ const ReviewInvoice = () => {
         documentType,
         tableBlocks,
         edit: editCallbacks,
+        eventDurationHours: invalidEventDuration ? 6 : eventDurationHours,
       }),
-    [documentType, editCallbacks, meta, tableBlocks],
+    [documentType, editCallbacks, eventDurationHours, invalidEventDuration, meta, tableBlocks],
   )
 
   useLayoutEffect(() => {
@@ -1181,7 +1188,7 @@ const ReviewInvoice = () => {
   }
 
   const handleExportClick = () => {
-    if (isExporting) return
+    if (isExporting || invalidEventDuration) return
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
@@ -1190,7 +1197,7 @@ const ReviewInvoice = () => {
   }
 
   const handleExportPdf = async (filename: string) => {
-    if (exportPageRefs.current.length === 0 || isExporting) return
+    if (exportPageRefs.current.length === 0 || isExporting || invalidEventDuration) return
 
     try {
       setIsExporting(true)
@@ -1258,6 +1265,7 @@ const ReviewInvoice = () => {
           justifyContent: 'space-between',
           gap: 1.25,
           width: '100%',
+          boxSizing: 'border-box',
           maxWidth: 1120,
           margin: '0 auto 1rem',
           padding: '0.625rem',
@@ -1337,6 +1345,7 @@ const ReviewInvoice = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: { xs: 'stretch', sm: 'flex-end' },
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
             gap: 0.75,
             flex: { xs: '1 1 100%', md: '0 1 auto' },
             '& > .MuiButton-root': {
@@ -1361,6 +1370,7 @@ const ReviewInvoice = () => {
           </Button>
           <Button
             variant='outlined'
+            disabled={invalidEventDuration}
             onClick={() => setEditMode((current) => !current)}
             startIcon={<FiEdit3 />}
             sx={{ borderColor: '#d0d5dd', color: '#344054' }}
@@ -1371,13 +1381,30 @@ const ReviewInvoice = () => {
             variant='contained'
             startIcon={<FiDownload />}
             onClick={handleExportClick}
-            disabled={isExporting}
+            disabled={isExporting || invalidEventDuration}
             aria-label={isExporting ? 'Exporting PDF' : 'Export as PDF'}
             sx={{ px: 2, boxShadow: 'none' }}
           >
             {isExporting ? 'Exporting…' : 'Export PDF'}
           </Button>
         </Box>
+        {editMode && documentType !== 'Acknowledgement Receipt' && (
+          <TextField
+            label='Event duration (hours)'
+            name='eventDurationHours'
+            type='number'
+            size='small'
+            value={formValues.eventDurationHours}
+            onChange={handleFieldChange}
+            error={invalidEventDuration}
+            helperText={invalidEventDuration ? 'Enter a duration greater than zero.' : undefined}
+            slotProps={{ htmlInput: { min: 0, step: 'any', inputMode: 'decimal' } }}
+            sx={{
+              width: { xs: '100%', sm: 200 },
+              '& .MuiOutlinedInput-root': { borderRadius: '8px' },
+            }}
+          />
+        )}
       </Box>
 
       {editMode ? (
@@ -1418,6 +1445,7 @@ const ReviewInvoice = () => {
           {paginatedBlocks.map((pageBlocks, index) => (
             <Box
               key={`preview-page-${index + 1}`}
+              data-testid="preview-page"
               sx={{
                 border: '1px solid #d9d9df',
                 width: `${A4_WIDTH_PX}px`,
@@ -1517,6 +1545,7 @@ const ReviewInvoice = () => {
         {paginatedBlocks.map((pageBlocks, index) => (
           <Box
             key={`export-page-${index + 1}`}
+            data-testid="export-page"
             ref={(node: HTMLDivElement | null) => {
               exportPageRefs.current[index] = node
             }}

@@ -5,7 +5,7 @@ const liveMode = process.env.INVENTORY_TEST_LIVE === '1'
 const baseURL = 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: liveMode ? '**/inventory-live.spec.ts' : '**/inventory.spec.ts',
+  testMatch: liveMode ? '**/inventory-live.spec.ts' : ['**/inventory.spec.ts', '**/quotation.spec.ts'],
   fullyParallel: true,
   timeout: 90000,
   workers: 2,
