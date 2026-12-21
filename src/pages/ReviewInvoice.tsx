@@ -15,6 +15,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  Skeleton,
   DialogContent,
   DialogTitle,
   Divider,
@@ -1486,7 +1487,7 @@ const ReviewInvoice = () => {
             aria-label={isExporting ? 'Exporting PDF' : 'Export as PDF'}
             sx={{ px: 2, boxShadow: 'none' }}
           >
-            {isExporting ? 'Exporting…' : 'Export PDF'}
+            {isExporting ? <Skeleton animation='wave' width={84} height={23} /> : 'Export PDF'}
           </Button>
         </Box>
       </Box>

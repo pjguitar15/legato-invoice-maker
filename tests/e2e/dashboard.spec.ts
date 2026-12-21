@@ -11,17 +11,19 @@ const event = {
 }
 type MockEvent = typeof event
 
-async function openDashboard(page: Page) {
+async function openDashboard(page: Page, extraRecords: MockEvent[] = [], delay = 0) {
   const records: MockEvent[] = [
     { ...event },
     { ...event, id: 'event-2', name: 'Community concert', clientName: 'Example Productions', eventType: 'Concert', agreedAmount: 40000, amountPaid: 40000, status: 'Completed', notes: 'Outdoor stage' },
   ]
+  records.push(...extraRecords)
   const deleted = new Map<string, MockEvent>()
   await page.addInitScript(() => localStorage.setItem('legato-auth', 'true'))
   // All API requests are intercepted. No business data is read or changed.
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     const method = route.request().method()
+    if (delay && method === 'GET') await new Promise(resolve => setTimeout(resolve, delay))
     const json = (body: unknown) => route.fulfill({ json: body })
     if (url.pathname === '/api/events/facets') return json({ data: {
       crews: [], eventTypes: ['Wedding','Concert'], packages: ['Audio and lighting'], statuses: ['Deposit Paid','Completed','Booked'], years: [today.slice(0,4)],
@@ -38,7 +40,9 @@ async function openDashboard(page: Page) {
           (url.searchParams.get('hideDone') !== 'true' || record.status !== 'Completed')
       })
       if (url.searchParams.get('sortDirection') === 'desc') filtered = [...filtered].reverse()
-      return json({ data: filtered, meta: { total: filtered.length, limit: 20, skip: 0 } })
+      const limit = Number(url.searchParams.get('limit') || 20)
+      const skip = Number(url.searchParams.get('skip') || 0)
+      return json({ data: filtered.slice(skip, skip + limit), meta: { total: filtered.length, limit, skip } })
     }
     if (url.pathname === '/api/events' && method === 'POST') {
       const next = route.request().postDataJSON() as MockEvent
@@ -116,14 +120,14 @@ test('responsive dashboard, business insights, theme and document navigation', a
   if (isMobile) {
     expect(await row.evaluate(el => getComputedStyle(el).display)).toBe('grid')
     expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    await expect(row.getByRole('button', { name: /Edit Seaside/ })).toBeVisible()
+    await expect(row.getByRole('button', { name: /Actions for Seaside/ })).toBeVisible()
   } else {
     expect(await row.evaluate(el => getComputedStyle(el).display)).toBe('table-row')
     const date = row.locator('[data-field="date"]')
     expect(await date.evaluate(el => getComputedStyle(el).whiteSpace)).toBe('nowrap')
     await table.evaluate(el => { el.parentElement!.scrollLeft = el.parentElement!.scrollWidth })
     await expect(row.locator('[data-field="status"]')).toBeInViewport()
-    await expect(row.getByRole('button', { name: /Edit Seaside/ })).toBeInViewport()
+    await expect(row.getByRole('button', { name: /Actions for Seaside/ })).toBeInViewport()
     await table.evaluate(el => { el.parentElement!.scrollLeft = 0 })
   }
   await page.screenshot({ path: testInfo.outputPath('dashboard-dark.png'), fullPage: true })
@@ -137,6 +141,7 @@ test('responsive dashboard, business insights, theme and document navigation', a
   await openNavigation()
   await tools.getByRole('link', { name: 'Open invoice maker' }).click()
   await expect(page).toHaveURL(/\/invoice-templates$/)
+  await expect(page).toHaveTitle('Invoice | Legato Sounds & Lights')
   await expect(page.locator('[data-color-mode]')).toHaveAttribute('data-color-mode', 'light')
   await page.reload()
   await openNavigation()
@@ -144,6 +149,7 @@ test('responsive dashboard, business insights, theme and document navigation', a
   await expect(tools.getByRole('link', { name: 'Open invoice maker' })).toHaveAttribute('aria-current', 'page')
   await tools.getByRole('link', { name: 'Open acknowledgement receipt maker' }).click()
   await expect(page).toHaveURL(/documentType=acknowledgement-receipt/)
+  await expect(page).toHaveTitle('Receipt | Legato Sounds & Lights')
   await expect(page.getByText('Select a receipt type')).toBeVisible()
   await openNavigation()
   await expect(tools.getByRole('link', { name: 'Open acknowledgement receipt maker' })).toHaveAttribute('aria-current', 'page')
@@ -155,11 +161,13 @@ test('responsive dashboard, business insights, theme and document navigation', a
   await expect(tools.getByRole('link', { name: 'Open acknowledgement receipt maker' })).toHaveAttribute('aria-current', 'page')
   await tools.getByRole('link', { name: 'Open inventory' }).click()
   await expect(page).toHaveURL(/\/inventory$/)
+  await expect(page).toHaveTitle('Inventory | Legato Sounds & Lights')
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await openNavigation()
   await expect(tools.getByRole('link', { name: 'Open inventory' })).toHaveAttribute('aria-current', 'page')
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveTitle('Sign in | Legato Sounds & Lights')
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
 
 })
@@ -184,7 +192,24 @@ test('search, filters, event editor and dashboard views remain operational', asy
   await page.getByRole('checkbox', { name: 'Location' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByText('Harbour Ballroom', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Edit Seaside wedding reception' }).click()
+  await page.getByRole('button', { name: 'Actions for Seaside wedding reception' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Copy crew-safe brief' })).toBeVisible()
+  // Browser sandbox does not expose the host clipboard. Assert the actual text passed to its API.
+  await page.evaluate(() => {
+    let clipboard = ''
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async (text: string) => { clipboard = text }, readText: async () => clipboard,
+    } })
+  })
+  await page.getByRole('menuitem', { name: 'Copy crew-safe brief' }).click()
+  await expect(page.getByText('Crew-safe brief copied', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Event: Seaside wedding reception')
+  await page.getByRole('button', { name: 'Actions for Seaside wedding reception' }).click()
+  await page.getByRole('menuitem', { name: 'View expenses' }).click()
+  await expect(page.getByRole('dialog').getByText('Gas', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Actions for Seaside wedding reception' }).click()
+  await page.getByRole('menuitem', { name: 'Edit event' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Event name')).toHaveValue(event.name)
   await dialog.getByLabel('Event name').fill('Updated wedding reception')
@@ -195,7 +220,8 @@ test('search, filters, event editor and dashboard views remain operational', asy
   await dialog.getByLabel('Event name').fill('New test booking')
   await dialog.getByRole('button', { name: 'Save event' }).click()
   await expect(page.getByText('New test booking', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete New test booking' }).click()
+  await page.getByRole('button', { name: 'Actions for New test booking' }).click()
+  await page.getByRole('menuitem', { name: 'Delete event' }).click()
   await dialog.getByRole('button', { name: 'Delete event', exact: true }).click()
   await expect(page.getByText('New test booking', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo delete' }).click()
@@ -206,6 +232,7 @@ test('search, filters, event editor and dashboard views remain operational', asy
     const link = views.getByRole('link', { name, exact: true })
     await link.click()
     await expect(page).toHaveURL(name === 'Events' ? /\/$/ : new RegExp('view=' + name.toLowerCase()))
+    await expect(page).toHaveTitle(name + ' | Legato Sounds & Lights')
     if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
     await expect(link).toHaveAttribute('aria-current', 'page')
     if (isMobile) await page.getByRole('button', { name: 'Close navigation' }).click()
@@ -218,4 +245,38 @@ test('search, filters, event editor and dashboard views remain operational', asy
   await page.goForward()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByText('Updated wedding reception', { exact: true })).toBeVisible()
+})
+
+
+test('calendar today, skeletons, favicon and complete analytics totals', async ({ page, isMobile }, testInfo) => {
+  const extra = Array.from({length: 24}, (_, i) => ({...event, id: 'extra-' + i, name: 'Extra booking ' + i, agreedAmount: 1000, amountPaid: 0}))
+  await openDashboard(page, extra, 350)
+  const navigate = async (name: string) => {
+    if (isMobile) await page.getByRole('button', {name: 'Open navigation'}).click()
+    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name, exact: true}).click()
+  }
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/favicon.svg')
+  const favicon = await page.request.get('/favicon.svg')
+  expect(await favicon.text()).toContain('<circle')
+  await navigate('Calendar')
+  const current = page.locator('[data-calendar-date][aria-current=date]')
+  await expect(current).toHaveCount(1)
+  const currentDate = await current.getAttribute('data-calendar-date')
+  await expect(page.locator('.MuiSkeleton-root').first()).toBeVisible()
+  await expect(page.getByText('26 events scheduled')).toBeVisible()
+  await page.getByRole('button', {name: 'Go to previous month'}).click()
+  await expect(current).toHaveCount(0)
+  await page.getByRole('button', {name: 'Today', exact: true}).click()
+  await expect(current).toHaveAttribute('data-calendar-date', currentDate!)
+  await expect(page.getByText('26 events scheduled')).toBeVisible()
+  await page.screenshot({path:testInfo.outputPath('calendar.png'), fullPage:true})
+  await navigate('Analytics')
+  await expect(page.locator('[aria-busy=true] .MuiSkeleton-root').first()).toBeVisible()
+  await expect(page.getByText('Non-cancelled booked value')).toBeVisible()
+  await expect(page.getByText('₱99,000', {exact:true}).first()).toBeVisible()
+  await expect(page.getByText('Completed net income')).toBeVisible()
+  await expect(page.getByText('Monthly booked value')).toBeVisible()
+  await expect(page.getByText(/Loading[.…]/)).toHaveCount(0)
+  await page.screenshot({path:testInfo.outputPath('analytics.png'), fullPage:true})
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
 })

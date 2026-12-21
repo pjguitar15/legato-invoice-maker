@@ -19,6 +19,7 @@ import {
   Menu,
   MenuItem,
   Skeleton,
+  Snackbar,
   Stack,
   Tab,
   Table,
@@ -46,6 +47,7 @@ import {
   FiCopy,
   FiUsers,
   FiEdit3,
+  FiMoreHorizontal,
   FiDollarSign,
   FiFilter,
   FiPlus,
@@ -626,8 +628,12 @@ const formatCrewEventBrief = (event: EventRecord) => [
 
 const copyTextToClipboard = async (text: string) => {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
-    return
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    } catch {
+      // Some browser permission policies deny the Clipboard API; try the legacy path.
+    }
   }
 
   const textArea = document.createElement('textarea')
@@ -1116,6 +1122,7 @@ const DashboardMetric = ({
   accent,
   onClick,
   compact = false,
+  loading = false,
 }: {
   label: string
   value: ReactNode
@@ -1123,8 +1130,10 @@ const DashboardMetric = ({
   accent: string
   onClick?: () => void
   compact?: boolean
+  loading?: boolean
 }) => (
   <Card
+    aria-busy={loading}
     role={onClick ? 'button' : undefined}
     tabIndex={onClick ? 0 : undefined}
     onClick={onClick}
@@ -1194,11 +1203,11 @@ const DashboardMetric = ({
           marginTop: '0.55rem',
         }}
       >
-        {value}
+        {loading ? <TableSkeletonLine width="78%" height={28} /> : value}
       </Typography>
       {!compact ? (
         <Typography sx={{ fontSize: 13, color: 'text.secondary', marginTop: '0.35rem' }}>
-          {detail}
+          {loading ? <TableSkeletonLine width="90%" height={14} /> : detail}
         </Typography>
       ) : null}
     </CardContent>
@@ -1501,7 +1510,6 @@ const EventTableSkeletonRows = ({
         ) : null}
         <TableCell align='right'>
           <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end' }}>
-            <TableSkeletonLine width={28} height={28} />
             <TableSkeletonLine width={28} height={28} />
           </Stack>
         </TableCell>
@@ -2136,6 +2144,7 @@ const EventDialog = ({
           <Button
             type='submit'
             variant='contained'
+            aria-label='Save event' aria-busy={savingEvent}
             disabled={savingEvent || savingOption || deletingOption}
             sx={{
               background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent3})`,
@@ -2144,7 +2153,7 @@ const EventDialog = ({
               fontWeight: 650,
             }}
           >
-            {savingEvent ? 'Saving...' : 'Save event'}
+            {savingEvent ? <Skeleton animation='wave' width={76} height={22} /> : 'Save event'}
           </Button>
         </DialogActions>
       </Box>
@@ -2194,7 +2203,7 @@ const EventDialog = ({
               onClick={() => void handleDeleteOption()}
               sx={{ background: '#e11d48', '&:hover': { background: '#be123c' } }}
             >
-              {deletingOption ? 'Deleting...' : 'Delete option'}
+              {deletingOption ? <Skeleton animation='wave' width={80} height={22} /> : 'Delete option'}
             </Button>
           </DialogActions>
         </Dialog>
@@ -2209,7 +2218,12 @@ const BusinessManager = () => {
   const [eventsError, setEventsError] = useState('')
   const [eventsTotal, setEventsTotal] = useState(0)
   const [calendarEvents, setCalendarEvents] = useState<EventRecord[]>([])
-  const [calendarEventsLoading, setCalendarEventsLoading] = useState(false)
+  const [calendarEventsLoading, setCalendarEventsLoading] = useState(true)
+  const [summaryLoading, setSummaryLoading] = useState(true)
+  const [reportRecords, setReportRecords] = useState<EventRecord[]>([])
+  const [reportLoading, setReportLoading] = useState(true)
+  const [reportError, setReportError] = useState('')
+  const [actionMenu, setActionMenu] = useState<{ anchor: HTMLElement; event: EventRecord } | null>(null)
   const [eventsRevision, setEventsRevision] = useState(0)
   const [facetsRevision, setFacetsRevision] = useState(0)
   const [eventFacets, setEventFacets] = useState<EventFacets>({
@@ -2253,7 +2267,7 @@ const BusinessManager = () => {
   const viewMode = getDashboardView(useLocation().search)
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>('overview')
   const [crewPayroll, setCrewPayroll] = useState<{ crews: CrewPayrollSummary[]; records: CrewPayrollRecord[] }>({ crews: [], records: [] })
-  const [crewPayrollLoading, setCrewPayrollLoading] = useState(false)
+  const [crewPayrollLoading, setCrewPayrollLoading] = useState(true)
   const [selectedCrewId, setSelectedCrewId] = useState('')
   const [analyticsBreakdown, setAnalyticsBreakdown] = useState<AnalyticsBreakdown | null>(null)
   const [query, setQuery] = useState('')
@@ -2296,7 +2310,7 @@ const BusinessManager = () => {
   const [incomeBreakdownMode, setIncomeBreakdownMode] = useState<'completed' | 'month'>('completed')
   const [incomeBreakdownEvents, setIncomeBreakdownEvents] = useState<EventRecord[]>([])
   const [currentMonthIncomeEvents, setCurrentMonthIncomeEvents] = useState<EventRecord[]>([])
-  const [incomeBreakdownLoading, setIncomeBreakdownLoading] = useState(false)
+  const [incomeBreakdownLoading, setIncomeBreakdownLoading] = useState(true)
   const [incomeBreakdownError, setIncomeBreakdownError] = useState('')
   const [summaryExpanded, setSummaryExpanded] = useState(false)
   const colorMode = useBusinessAppearance()
@@ -2424,6 +2438,7 @@ const BusinessManager = () => {
   useEffect(() => {
     const controller = new AbortController()
 
+    setSummaryLoading(true)
     const summaryYear = yearFilter === 'All' ? getCurrentYear() : yearFilter
     Promise.all([
       fetchEventSummaryFromApi(summaryYear, controller.signal),
@@ -2440,6 +2455,7 @@ const BusinessManager = () => {
         setConfirmedMonths({ strongest: null, weakest: null })
         setEventsError(error instanceof Error ? error.message : 'Failed to load event summary')
       })
+      .finally(() => { if (!controller.signal.aborted) setSummaryLoading(false) })
 
     return () => controller.abort()
   }, [eventsRevision, yearFilter])
@@ -2516,14 +2532,32 @@ const BusinessManager = () => {
     (column) => visibleColumns[column.key],
   )
 
+  const reportScope = viewMode === 'analytics' ? yearFilter : 'All'
+  const isReportView = viewMode === 'analytics' || viewMode === 'clients' || viewMode === 'venues'
+  useEffect(() => {
+    if (!isReportView) return
+    const controller = new AbortController()
+    setReportLoading(true)
+    setReportError('')
+    fetchAllEventsForYear(reportScope, controller.signal)
+      .then(setReportRecords)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setReportRecords([])
+        setReportError(error instanceof Error ? error.message : 'Failed to load report')
+      })
+      .finally(() => { if (!controller.signal.aborted) setReportLoading(false) })
+    return () => controller.abort()
+  }, [isReportView, reportScope, eventsRevision])
+
   const analyticsEvents = useMemo(
     () =>
-      events.filter(
+      reportRecords.filter(
         (event) =>
           hasSchedule(event) &&
           (yearFilter === 'All' || getEventYear(event) === yearFilter),
       ),
-    [events, yearFilter],
+    [reportRecords, yearFilter],
   )
   const activeEvents = analyticsEvents.filter((event) => !isCancelled(event.status))
   const doneEvents = analyticsEvents.filter((event) => isDone(event.status))
@@ -2539,7 +2573,7 @@ const BusinessManager = () => {
   const monthlyRevenue = useMemo(() => {
     const totals = new Map<string, { month: string; label: string; revenue: number; count: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2563,12 +2597,12 @@ const BusinessManager = () => {
       .sort(([a], [b]) => a.localeCompare(b))
       .slice(-8)
       .map(([, value]) => value)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const monthlyExpenseRate = useMemo(() => {
     const totals = new Map<string, { label: string; revenue: number; expenses: number; count: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2593,12 +2627,12 @@ const BusinessManager = () => {
       .sort(([a], [b]) => a.localeCompare(b))
       .slice(-8)
       .map(([, value]) => value)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const statusMix = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       const key = event.status || 'No status'
@@ -2611,12 +2645,12 @@ const BusinessManager = () => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].count - a[1].count)
       .slice(0, 7)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const eventTypeRevenue = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (event.recordType !== 'event') return
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
@@ -2632,12 +2666,12 @@ const BusinessManager = () => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].revenue - a[1].revenue)
       .slice(0, 7)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const packageRevenue = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (event.recordType !== 'event') return
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
@@ -2653,12 +2687,12 @@ const BusinessManager = () => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].revenue - a[1].revenue)
       .slice(0, 7)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const clientRevenue = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2673,12 +2707,12 @@ const BusinessManager = () => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].revenue - a[1].revenue)
       .slice(0, 7)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const expenseTypeTotals = useMemo(() => {
     const totals = new Map<ExpenseType, { amount: number; count: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2694,12 +2728,12 @@ const BusinessManager = () => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].amount - a[1].amount)
       .slice(0, 7)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
 const topLocations = useMemo(() => {
     const totals = new Map<string, number>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2711,12 +2745,12 @@ const topLocations = useMemo(() => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const sourceRevenue = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
       if (isCancelled(event.status)) return
@@ -2731,12 +2765,12 @@ const topLocations = useMemo(() => {
     return Array.from(totals.entries())
       .sort((a, b) => b[1].revenue - a[1].revenue)
       .slice(0, 6)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const workflowStatusMix = useMemo(() => {
     const totals = new Map<string, { count: number; revenue: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (yearFilter !== 'All' && getEventYear(event) !== yearFilter) return
 
@@ -2752,12 +2786,12 @@ const topLocations = useMemo(() => {
     return eventStatuses
       .map((stage) => [stage, totals.get(stage) ?? { count: 0, revenue: 0 }] as const)
       .filter(([, value]) => value.count > 0)
-  }, [events, yearFilter])
+  }, [reportRecords, yearFilter])
 
   const yearlyRevenue = useMemo(() => {
     const totals = new Map<string, { revenue: number; count: number }>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       if (!hasSchedule(event)) return
       if (isCancelled(event.status)) return
 
@@ -2769,12 +2803,12 @@ const topLocations = useMemo(() => {
     })
 
     return Array.from(totals.entries()).sort(([a], [b]) => a.localeCompare(b))
-  }, [events])
+  }, [reportRecords])
 
   const clientSummaries = useMemo(() => {
     const groups = new Map<string, EventRecord[]>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       const key = event.clientName || 'No client'
       groups.set(key, [...(groups.get(key) ?? []), event])
     })
@@ -2782,12 +2816,12 @@ const topLocations = useMemo(() => {
     return Array.from(groups.entries())
       .map(([name, records]) => summarizeGroup(name, records, { topLocation: true }))
       .sort((a, b) => b.revenue - a.revenue)
-  }, [events])
+  }, [reportRecords])
 
   const venueSummaries = useMemo(() => {
     const groups = new Map<string, EventRecord[]>()
 
-    events.forEach((event) => {
+    reportRecords.forEach((event) => {
       const key = event.location || 'No location'
       groups.set(key, [...(groups.get(key) ?? []), event])
     })
@@ -2795,7 +2829,7 @@ const topLocations = useMemo(() => {
     return Array.from(groups.entries())
       .map(([name, records]) => summarizeGroup(name, records, { topClient: true }))
       .sort((a, b) => b.revenue - a.revenue)
-  }, [events])
+  }, [reportRecords])
 
   const selectedMonthEvents = useMemo(
     () =>
@@ -3088,7 +3122,7 @@ const topLocations = useMemo(() => {
           <Box role='status' sx={{ mb: 2, color: theme.text }}>
             Event deleted. Its details and expenses are preserved.
             <Button onClick={() => void handleRestoreEvent()} disabled={restoringEvent}>
-              {restoringEvent ? 'Restoring…' : 'Undo delete'}
+              {restoringEvent ? <Skeleton animation='wave' width={72} height={22} /> : 'Undo delete'}
             </Button>
           </Box>
         )}
@@ -3143,7 +3177,7 @@ const topLocations = useMemo(() => {
             label={`Completed income · ${completedIncomeYear}`}
             value={
               incomeBreakdownLoading ? (
-                'Loading...'
+                <Stack spacing={0.65}><TableSkeletonLine width='85%' height={25} /><TableSkeletonLine width='60%' height={14} /></Stack>
               ) : (
                 <Box sx={{ display: 'grid', gap: 0.4 }}>
                   <Box component='span' title='Gross completed income'>{peso.format(completedIncomeGross)} <Box component='span' sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>gross</Box></Box>
@@ -3156,6 +3190,7 @@ const topLocations = useMemo(() => {
             detail={`Expenses ${peso.format(completedIncomeExpenses)} (${completedExpenseRate} of gross) in ${completedIncomeYear}`}
             accent='#34d399'
             compact={!summaryExpanded}
+            loading={summaryLoading || incomeBreakdownLoading}
             onClick={() => {
               setIncomeBreakdownMode('completed')
               setIncomeBreakdownOpen(true)
@@ -3165,7 +3200,7 @@ const topLocations = useMemo(() => {
             label={`${currentMonthName} earnings`}
             value={
               incomeBreakdownLoading ? (
-                'Loading...'
+                <Stack spacing={0.65}><TableSkeletonLine width='85%' height={25} /><TableSkeletonLine width='60%' height={14} /></Stack>
               ) : (
                 <Box sx={{ display: 'grid', gap: 0.4 }}>
                   <Box component='span' title='Gross completed income this month'>{peso.format(currentMonthGross)} <Box component='span' sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>gross</Box></Box>
@@ -3178,6 +3213,7 @@ const topLocations = useMemo(() => {
             detail={`Done this ${currentMonthName} - Expenses ${peso.format(currentMonthExpenses)} (${currentMonthExpenseRate} of gross)`}
             accent='#f59e0b'
             compact={!summaryExpanded}
+            loading={summaryLoading || incomeBreakdownLoading}
             onClick={() => {
               setIncomeBreakdownMode('month')
               setIncomeBreakdownOpen(true)
@@ -3189,6 +3225,7 @@ const topLocations = useMemo(() => {
             detail={`All recorded event expenses in ${completedIncomeYear}`}
             accent='#f43f5e'
             compact={!summaryExpanded}
+            loading={summaryLoading}
           />
           <DashboardMetric
             label='Avg monthly income'
@@ -3196,6 +3233,7 @@ const topLocations = useMemo(() => {
             detail='Average monthly revenue across all recorded months'
             accent='var(--accent2)'
             compact={!summaryExpanded}
+            loading={summaryLoading}
           />
           {summaryExpanded && <>
           <DashboardMetric
@@ -3217,6 +3255,7 @@ const topLocations = useMemo(() => {
             detail={topClients.length ? `Ranked by total booked value in ${completedIncomeYear}` : 'No client data yet'}
             accent='#a78bfa'
             compact={!summaryExpanded}
+            loading={summaryLoading}
           />
           <DashboardMetric
             label='Strongest confirmed month'
@@ -3224,6 +3263,7 @@ const topLocations = useMemo(() => {
             detail={confirmedMonths.strongest ? `${peso.format(confirmedMonths.strongest.revenue)} in confirmed bookings` : 'No confirmed bookings yet'}
             accent='#34d399'
             compact={!summaryExpanded}
+            loading={summaryLoading}
           />
           <DashboardMetric
             label='Weakest confirmed month'
@@ -3231,6 +3271,7 @@ const topLocations = useMemo(() => {
             detail={confirmedMonths.weakest ? `${peso.format(confirmedMonths.weakest.revenue)} in confirmed bookings` : 'No confirmed bookings yet'}
             accent='#fb923c'
             compact={!summaryExpanded}
+            loading={summaryLoading}
           />
           </>}
           </Box>
@@ -3252,11 +3293,11 @@ const topLocations = useMemo(() => {
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
-          <Typography component='h2' sx={{ fontSize: { xs: 18, md: 21 }, fontWeight: 700, flex: 1, minWidth: 0, px: 0.5 }}>
+          <Typography component='h2' sx={{ fontSize: { xs: 18, md: 21 }, fontWeight: 700, flex: 1, minWidth: 'max-content', px: 0.5 }}>
             {{ events: 'Events', calendar: 'Calendar', analytics: 'Analytics', clients: 'Clients', venues: 'Venues' }[viewMode]}
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
-          <Button
+          {viewMode === 'events' && (          <Button
             onClick={(event) => setPropertiesAnchor(event.currentTarget)}
             sx={{
               flex: '0 0 auto',
@@ -3268,7 +3309,7 @@ const topLocations = useMemo(() => {
             }}
           >
             Properties
-          </Button>
+          </Button>)}
           <Typography
             sx={{
               display: { xs: 'inline', sm: 'inline' },
@@ -3279,13 +3320,13 @@ const topLocations = useMemo(() => {
               whiteSpace: 'nowrap',
             }}
           >
-            {viewMode === 'clients'
+            {(viewMode === 'events' ? eventsLoading : viewMode === 'calendar' ? calendarEventsLoading : reportLoading) ? <TableSkeletonLine width={54} height={14} /> : viewMode === 'clients'
               ? `${clientSummaries.length} clients`
               : viewMode === 'venues'
                 ? `${venueSummaries.length} venues`
-                 : `${eventsTotal} ${eventsTotal === 1 ? 'event' : 'events'}`}
+                 : viewMode === 'calendar' ? `${selectedMonthEvents.length} events` : viewMode === 'analytics' ? `${analyticsEvents.length} records` : `${eventsTotal} ${eventsTotal === 1 ? 'event' : 'events'}`}
           </Typography>
-          <Button
+          {(viewMode === 'events' || viewMode === 'calendar') && (          <Button
             aria-label='Add event'
             variant='contained'
             startIcon={<FiPlus />}
@@ -3308,7 +3349,7 @@ const topLocations = useMemo(() => {
             }}
           >
             Add event
-          </Button>
+          </Button>)}
           </Box>
           </Box>
         </Box>
@@ -3597,7 +3638,7 @@ const topLocations = useMemo(() => {
               sx={{
                 maxHeight: { xs: 660, md: 680 },
                 scrollbarWidth: 'thin',
-                '& .MuiTable-root': { minWidth: Math.max(640, visibleTableColumns.length * 105 + 190) },
+                '& .MuiTable-root': { minWidth: Math.max(640, visibleTableColumns.length * 105 + 100) },
                 '& .MuiTableHead-root th:last-child': {
                   position: 'sticky', right: 0, zIndex: 3,
                   bgcolor: 'var(--panelSoft)',
@@ -3700,7 +3741,7 @@ const topLocations = useMemo(() => {
                       </TableCell>
                     </TableRow>
                   ) : null}
-                  {events.map((event) => {
+                  {(!eventsLoading || page > 0 ? events : []).map((event) => {
                     const tone = statusTone(event.status)
                     const eventIsDone = isDone(event.status)
                     const daysUntilEvent = getDaysUntilEvent(event.eventDate)
@@ -3915,53 +3956,21 @@ const topLocations = useMemo(() => {
                             />
                           </TableCell>
                         ) : null}
-                        <TableCell data-field='actions' align='right' sx={{ whiteSpace: 'nowrap' }}>
-                          {event.recordType === 'event' ? <Tooltip title={copiedEventId === event.id ? 'Copied crew-safe brief' : 'Copy crew-safe brief'}>
+                        <TableCell data-field='actions' align='right' sx={{ whiteSpace: 'nowrap', width: 64 }}>
+                          <Tooltip title='Event actions'>
                             <IconButton
-                              sx={{ color: copiedEventId === event.id ? '#22c55e' : 'var(--muted)' }}
-                              onClick={() => void handleCopyCrewBrief(event)}
-                              aria-label={`Copy crew-safe brief for ${event.name || 'event'}`}
-                            >
-                              {copiedEventId === event.id ? <FiCheckCircle /> : <FiCopy />}
-                            </IconButton>
-                          </Tooltip> : null}
-                          {event.expenseCount > 0 ? (
-                            <Tooltip title={`${event.expenseCount} expense${event.expenseCount === 1 ? '' : 's'} · ${peso.format(event.expenseTotal)}`}>
-                              <IconButton
-                                sx={{ color: 'var(--accent)' }}
-                                onClick={() => openEditDialog(event, 'expenses')}
-                                aria-label={`View expenses for ${event.name}`}
-                              >
-                                <FiDollarSign />
-                              </IconButton>
-                            </Tooltip>
-                          ) : null}
-                          <IconButton sx={{ color: 'var(--muted)' }} onClick={() => openEditDialog(event)} aria-label={`Edit ${event.name}`}>
-                            <FiEdit3 />
-                          </IconButton>
-                          <IconButton
-                            sx={{ color: '#f43f5e' }}
-                            onClick={() => setConfirmDeleteEvent(event)}
-                            disabled={deletingEventId === event.id}
-                            aria-label={`Delete ${event.name}`}
-                          >
-                            <FiTrash2 />
-                          </IconButton>
+                              aria-label={`Actions for ${event.name || 'event'}`}
+                              aria-haspopup='menu'
+                              aria-expanded={actionMenu?.event.id === event.id}
+                              onClick={(click) => setActionMenu({ anchor: click.currentTarget, event })}
+                              sx={{ color: 'var(--muted)', borderRadius: '8px', transition: 'background 150ms, color 150ms, transform 150ms', '&:hover': { bgcolor: 'var(--panelSoft)', color: 'var(--accent)', transform: 'scale(1.08)' }, '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } } }}
+                            ><FiMoreHorizontal size={22} /></IconButton>
+                          </Tooltip>
                         </TableCell>
                       </TableRow>
                     )
                   })}
-                  {eventsLoading && page > 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={visibleTableColumns.length + 2}
-                        align='center'
-                        sx={{ py: 2.5, color: 'text.secondary', borderColor: 'var(--borderSoft)' }}
-                      >
-                        Loading 20 more events…
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
+                  {eventsLoading && page > 0 ? <EventTableSkeletonRows rowCount={5} visibleColumns={visibleColumns} /> : null}
                   {!eventsLoading && events.length > 0 && events.length >= eventsTotal ? (
                     <TableRow>
                       <TableCell
@@ -3993,15 +4002,20 @@ const topLocations = useMemo(() => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  gap: '1rem',
-                  padding: { xs: 2, md: 2.5 },
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                  padding: { xs: 1.5, md: 2.5 },
                   borderBottom: '1px solid var(--borderSoft)',
                   background: 'var(--panelSoft)',
                 }}
               >
-                <Typography sx={{ fontSize: 22, fontWeight: 700, color: 'var(--text)' }}>
-                  {monthLabel.format(getMonthDate(selectedMonth))}
-                </Typography>
+                <Stack direction='row' spacing={1.25} sx={{ alignItems: 'center' }}>
+                  <Typography sx={{ fontSize: { xs: 18, md: 22 }, fontWeight: 700, color: 'var(--text)' }}>
+                    {monthLabel.format(getMonthDate(selectedMonth))}
+                  </Typography>
+                  <Button variant='outlined' size='small' onClick={() => setSelectedMonth(getCurrentMonthKey())}
+                    sx={{ textTransform: 'none', borderRadius: '8px', color: 'var(--accent)', borderColor: 'var(--border)', '&:hover': { bgcolor: 'var(--panel)', borderColor: 'var(--accent)' } }}>Today</Button>
+                </Stack>
                 <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
                   <Tooltip title='Previous month'>
                     <IconButton
@@ -4017,7 +4031,7 @@ const topLocations = useMemo(() => {
                     type='month'
                     size='small'
                     value={selectedMonth}
-                    onChange={(event) => setSelectedMonth(event.target.value)}
+                    onChange={(event) => { if (event.target.value) setSelectedMonth(event.target.value) }}
                   />
                   <Tooltip title='Next month'>
                     <IconButton
@@ -4059,16 +4073,19 @@ const topLocations = useMemo(() => {
                 {calendarDays.map((cell, index) => (
                   <Box
                     key={`${cell.date?.toISOString() ?? 'blank'}-${index}`}
+                    data-calendar-date={cell.date ? getDateKey(cell.date) : undefined}
+                    aria-current={cell.date && getDateKey(cell.date) === getDateKey(new Date()) ? 'date' : undefined}
                     onClick={() => {
                       if (cell.date) openCreateDialogForDate(cell.date)
                     }}
                     sx={{
                       position: 'relative',
                       minHeight: { xs: 92, md: 124 },
-                      padding: { xs: 1, md: 1.25 },
+                      padding: { xs: 0.5, md: 1.25 },
                       borderRight: index % 7 === 6 ? 'none' : '1px solid var(--borderSoft)',
                       borderBottom: index >= calendarDays.length - 7 ? 'none' : '1px solid var(--borderSoft)',
-                      background: cell.date ? 'var(--panel)' : 'var(--panelSoft)',
+                      background: cell.date && getDateKey(cell.date) === getDateKey(new Date()) ? 'color-mix(in srgb, var(--accent) 13%, var(--panel))' : cell.date ? 'var(--panel)' : 'var(--panelSoft)',
+                      boxShadow: cell.date && getDateKey(cell.date) === getDateKey(new Date()) ? 'inset 0 0 0 2px var(--accent)' : 'none',
                       overflow: 'hidden',
                       cursor: cell.date ? 'pointer' : 'default',
                       transition: 'background 140ms ease, box-shadow 140ms ease',
@@ -4095,7 +4112,7 @@ const topLocations = useMemo(() => {
                     {cell.date ? (
                       <>
                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 }}>
-                          <Typography sx={{ fontSize: 12, fontWeight: 650, color: 'var(--muted)' }}>
+                          <Typography sx={{ fontSize: 12, fontWeight: 750, color: getDateKey(cell.date) === getDateKey(new Date()) ? 'var(--primaryText)' : 'var(--muted)', bgcolor: getDateKey(cell.date) === getDateKey(new Date()) ? 'var(--primary)' : 'transparent', width: { xs: 20, md: 24 }, height: { xs: 20, md: 24 }, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                             {cell.date.getDate()}
                           </Typography>
                           <Tooltip title={`Add event on ${formatTableDate(getDateKey(cell.date))}`} arrow>
@@ -4108,8 +4125,8 @@ const topLocations = useMemo(() => {
                                 openCreateDialogForDate(cell.date as Date)
                               }}
                               sx={{
-                                width: 24,
-                                height: 24,
+                                width: { xs: 18, md: 24 },
+                                height: { xs: 18, md: 24 },
                                 color: 'var(--primaryText)',
                                 background: 'var(--primary)',
                                 '&:hover': { background: 'var(--primaryHover)' },
@@ -4120,7 +4137,7 @@ const topLocations = useMemo(() => {
                           </Tooltip>
                         </Box>
                         <Stack spacing={0.45} sx={{ marginTop: '0.45rem' }}>
-                          {cell.events.slice(0, 3).map((event) => {
+                          {calendarEventsLoading ? <TableSkeletonLine height={24} /> : cell.events.slice(0, 3).map((event) => {
                             const eventHasPayment = hasPayment(event)
                             const eventIsConsultation = event.recordType === 'churchConsultation'
                             const eventIsDone = isDone(event.status)
@@ -4198,7 +4215,7 @@ const topLocations = useMemo(() => {
                               </Stack>
                             </Box>
                           )})}
-                          {cell.events.length > 3 ? (
+                          {!calendarEventsLoading && cell.events.length > 3 ? (
                             <Typography sx={{ fontSize: 11, color: 'var(--muted)', fontWeight: 560 }}>
                               +{cell.events.length - 3} more
                             </Typography>
@@ -4214,11 +4231,11 @@ const topLocations = useMemo(() => {
             <Box component={Card} sx={{ background: 'var(--panel)', borderRadius: '8px', padding: { xs: 2, md: 2.5 } }}>
               <Typography sx={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>This month</Typography>
               <Typography sx={{ fontSize: 13, color: 'var(--muted)', marginTop: '0.25rem' }}>
-                {calendarEventsLoading ? 'Loading events…' : `${selectedMonthEvents.length} events scheduled`}
+                {calendarEventsLoading ? <TableSkeletonLine width={120} height={16} /> : `${selectedMonthEvents.length} events scheduled`}
               </Typography>
               <Divider sx={{ margin: '1rem 0', borderColor: 'var(--borderSoft)' }} />
-              <Stack spacing={1}>
-                {selectedMonthEvents.slice(0, 12).map((event) => (
+              <Stack spacing={1} sx={{ maxHeight: 630, overflowY: 'auto', pr: 0.5 }}>
+                {calendarEventsLoading ? Array.from({ length: 4 }, (_, i) => <Stack key={i} spacing={0.5}><TableSkeletonLine width='74%' /><TableSkeletonLine width='55%' height={14} /></Stack>) : selectedMonthEvents.map((event) => (
                   <Box
                     key={event.id}
                     role='button'
@@ -4283,7 +4300,20 @@ const topLocations = useMemo(() => {
                 {yearOptions.map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>)}
               </TextField>
             </Box>
-            {analyticsTab !== 'crew' ? (
+            {analyticsTab !== 'crew' && reportError ? <Typography role='alert' color='error'>{reportError}</Typography> : null}
+            {analyticsTab !== 'crew' && reportLoading ? (
+              <Box aria-busy='true' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 2 }}>
+                {Array.from({ length: 4 }, (_, i) => <Card key={i} sx={{ p: 2 }}><Stack spacing={1.4}><TableSkeletonLine width='46%' height={24} /><TableSkeletonLine width='72%' height={14} /><Skeleton variant='rounded' height={148} animation='wave' /></Stack></Card>)}
+              </Box>
+            ) : null}
+            {analyticsTab !== 'crew' && !reportLoading && !reportError ? (
+            <>
+            {analyticsTab === 'overview' && <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5, mb: 2 }}>
+              <DashboardMetric label='Non-cancelled booked value' value={peso.format(getGross(activeEvents))} detail='Non-cancelled event value' accent='#2dd4bf' compact />
+              <DashboardMetric label='Completed net income' value={peso.format(getGross(doneEvents) - getExpenses(doneEvents))} detail='Completed revenue less expenses' accent='#34d399' compact />
+              <DashboardMetric label='Outstanding balance' value={peso.format(activeEvents.reduce((sum, event) => sum + Math.max(0, getBalance(event)), 0))} detail='Remaining non-cancelled balances' accent='#f59e0b' compact />
+              <DashboardMetric label='Completed events' value={doneEvents.length} detail='Completed records' accent='#a78bfa' compact />
+            </Box>}
             <Box
               sx={{
                 display: 'grid',
@@ -4369,11 +4399,12 @@ const topLocations = useMemo(() => {
               />
             </AnalyticsCard>
             <AnalyticsCard
-              title='Monthly revenue'
+              title='Monthly booked value'
               description='Non-cancelled agreed amounts over the latest active months.'
-              visible={analyticsTab === 'earnings'}
+              visible={analyticsTab === 'earnings' || analyticsTab === 'overview'}
             >
-              <Box sx={{ display: 'flex', alignItems: 'end', gap: '0.7rem', height: 280, marginTop: '1.4rem' }}>
+              <Box sx={{ display: 'flex', alignItems: 'end', justifyContent: monthlyRevenue.length <= 3 ? 'center' : 'flex-start', gap: 1.25, height: 270, marginTop: '1rem', overflowX: 'auto', px: 0.5, pb: 1, scrollbarWidth: 'thin' }}>
+                {monthlyRevenue.length === 0 && <Typography sx={{ alignSelf: 'center', color: 'var(--muted)' }}>No booked revenue for this period.</Typography>}
                 {monthlyRevenue.map((item) => (
                   <Tooltip
                     key={item.label}
@@ -4405,11 +4436,12 @@ const topLocations = useMemo(() => {
                         setAnalyticsBreakdown({ title: `${item.label} revenue events`, events: activeEvents.filter((record) => getMonthKey(record.eventDate) === item.month) })
                       }
                     }}
-                    sx={{ flex: 1, minWidth: 0, cursor: 'pointer', borderRadius: '8px', '&:hover, &:focus-visible': { transform: 'translateY(-3px)', outline: '2px solid var(--accent)', outlineOffset: 2 } }}
+                    sx={{ flex: '1 0 88px', maxWidth: 110, minWidth: 88, cursor: 'pointer', borderRadius: '8px', transition: 'transform 160ms ease', '&:hover, &:focus-visible': { transform: 'translateY(-3px)', outline: '2px solid var(--accent)', outlineOffset: 2 }, '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } } }}
                   >
                     <Box
                       sx={{
-                        height: `${Math.max((item.revenue / maxMonthlyRevenue) * 220, 8)}px`,
+                        height: `${Math.max((item.revenue / maxMonthlyRevenue) * 190, 3)}px`,
+                        maxWidth: 64, mx: 'auto',
                         background: 'linear-gradient(180deg, var(--accent), var(--accent3))',
                         borderRadius: '8px 8px 3px 3px',
                         boxShadow: '0 10px 22px color-mix(in srgb, var(--accent) 25%, transparent)',
@@ -4647,6 +4679,7 @@ const topLocations = useMemo(() => {
               </Box>
             </AnalyticsCard>
             </Box>
+            </>
             ) : null}
 
             {analyticsTab === 'crew' ? (
@@ -4668,7 +4701,7 @@ const topLocations = useMemo(() => {
                         {label}
                       </Typography>
                       <Typography sx={{ color: 'var(--text)', fontSize: 25, fontWeight: 700, mt: 0.5 }}>
-                        {value}
+                        {crewPayrollLoading ? <TableSkeletonLine width='70%' height={28} /> : value}
                       </Typography>
                     </Card>
                   ))}
@@ -4762,7 +4795,7 @@ const topLocations = useMemo(() => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {crewPayroll.records.map((record, index) => (
+                        {crewPayrollLoading ? Array.from({ length: 4 }, (_, index) => <TableRow key={index}>{Array.from({ length: 5 }, (_, col) => <TableCell key={col}><TableSkeletonLine /></TableCell>)}</TableRow>) : crewPayroll.records.map((record, index) => (
                           <TableRow key={`${record.eventId}-${record.crewId}-${index}`}>
                             <TableCell sx={{ fontWeight: 650 }}>{record.crewName}</TableCell>
                             <TableCell>{record.eventName || 'Untitled event'}</TableCell>
@@ -4812,6 +4845,7 @@ const topLocations = useMemo(() => {
                 </Typography>
               </Box>
             </Box>
+            {reportError && <Typography role='alert' color='error' sx={{ p: 2 }}>{reportError}</Typography>}
             <TableContainer sx={{ maxHeight: 680 }}>
               <Table stickyHeader size='small'>
                 <TableHead>
@@ -4847,7 +4881,7 @@ const topLocations = useMemo(() => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {(viewMode === 'clients' ? clientSummaries : venueSummaries).map((item) => (
+                  {reportLoading ? Array.from({ length: 5 }, (_, index) => <TableRow key={index}>{Array.from({ length: 11 }, (_, col) => <TableCell key={col}><TableSkeletonLine /></TableCell>)}</TableRow>) : (viewMode === 'clients' ? clientSummaries : venueSummaries).map((item) => (
                     <TableRow
                       key={item.name}
                       hover
@@ -4895,6 +4929,19 @@ const topLocations = useMemo(() => {
           </Box>
         ) : null}
       </Box>
+
+      <Snackbar open={Boolean(copiedEventId)} autoHideDuration={2000} message='Crew-safe brief copied' onClose={() => setCopiedEventId('')} />
+      <Menu anchorEl={actionMenu?.anchor} open={Boolean(actionMenu)} onClose={() => setActionMenu(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ paper: { sx: { minWidth: 206, borderRadius: '12px', border: `1px solid ${theme.border}`, bgcolor: theme.panel, color: theme.text, '& .MuiMenuItem-root': { gap: 1.4, mx: 0.5, borderRadius: '7px', py: 1.1, fontSize: 14, transition: 'background-color 150ms, transform 150ms', '&:hover': { bgcolor: theme.panelSoft, transform: 'translateX(2px)' }, '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } } } } } }}>
+        {actionMenu?.event && [
+          { label: 'Edit event', icon: <FiEdit3 />, run: () => openEditDialog(actionMenu.event) },
+          ...(actionMenu.event.expenseCount > 0 ? [{ label: 'View expenses', icon: <FiDollarSign />, run: () => openEditDialog(actionMenu.event, 'expenses') }] : []),
+          ...(actionMenu.event.recordType === 'event' ? [{ label: copiedEventId === actionMenu.event.id ? 'Brief copied' : 'Copy crew-safe brief', icon: copiedEventId === actionMenu.event.id ? <FiCheckCircle /> : <FiCopy />, run: () => void handleCopyCrewBrief(actionMenu.event) }] : []),
+          { label: 'Delete event', icon: <FiTrash2 />, danger: true, run: () => setConfirmDeleteEvent(actionMenu.event) },
+        ].map((item) => <MenuItem key={item.label} disabled={item.danger && deletingEventId === actionMenu.event.id}
+          sx={{ color: item.danger ? '#f43f5e' : theme.text }} onClick={() => { setActionMenu(null); item.run() }}>{item.icon}{item.label}</MenuItem>)}
+      </Menu>
 
       <Dialog open={Boolean(analyticsBreakdown)} onClose={() => setAnalyticsBreakdown(null)} fullWidth maxWidth='sm'>
         {analyticsBreakdown ? (
@@ -5095,7 +5142,7 @@ const topLocations = useMemo(() => {
             {selectedIncomeBreakdownTitle}
           </Typography>
           <Typography sx={{ mt: 0.5, fontSize: 13, color: theme.muted }}>
-            {selectedIncomeBreakdownPeriod} breakdown - {incomeBreakdownLoading ? 'Loading events' : `${selectedIncomeBreakdownEvents.length} events`}
+            {selectedIncomeBreakdownPeriod} breakdown {incomeBreakdownLoading ? <Skeleton animation='wave' width={100} /> : `· ${selectedIncomeBreakdownEvents.length} events`}
           </Typography>
         </DialogTitle>
         <DialogContent>
@@ -5112,7 +5159,7 @@ const topLocations = useMemo(() => {
                 Gross
               </Typography>
               <Typography sx={{ mt: 0.35, fontSize: 20, color: theme.text, fontWeight: 750 }}>
-                {incomeBreakdownLoading ? 'Loading...' : peso.format(selectedIncomeBreakdownGross)}
+                {incomeBreakdownLoading ? <Skeleton animation='wave' width='85%' /> : peso.format(selectedIncomeBreakdownGross)}
               </Typography>
             </Box>
             <Box sx={{ background: theme.panelSoft, border: `1px solid ${theme.borderSoft}`, borderRadius: '8px', p: 1.5 }}>
@@ -5120,7 +5167,7 @@ const topLocations = useMemo(() => {
                 Expenses ({selectedIncomeBreakdownExpenseRate})
               </Typography>
               <Typography sx={{ mt: 0.35, fontSize: 20, color: theme.text, fontWeight: 750 }}>
-                {incomeBreakdownLoading ? 'Loading...' : peso.format(selectedIncomeBreakdownExpenses)}
+                {incomeBreakdownLoading ? <Skeleton animation='wave' width='85%' /> : peso.format(selectedIncomeBreakdownExpenses)}
               </Typography>
             </Box>
             <Box sx={{ background: theme.panelSoft, border: `1px solid ${theme.borderSoft}`, borderRadius: '8px', p: 1.5 }}>
@@ -5128,7 +5175,7 @@ const topLocations = useMemo(() => {
                 Net
               </Typography>
               <Typography sx={{ mt: 0.35, fontSize: 20, color: theme.text, fontWeight: 750 }}>
-                {incomeBreakdownLoading ? 'Loading...' : peso.format(selectedIncomeBreakdownNet)}
+                {incomeBreakdownLoading ? <Skeleton animation='wave' width='85%' /> : peso.format(selectedIncomeBreakdownNet)}
               </Typography>
             </Box>
           </Box>
@@ -5141,6 +5188,7 @@ const topLocations = useMemo(() => {
             </Box>
           ) : null}
 
+          {incomeBreakdownLoading && <Stack spacing={1.5} aria-busy='true'>{Array.from({length: 5}, (_, i) => <Skeleton key={i} animation='wave' height={35} />)}</Stack>}
           {!incomeBreakdownError && !incomeBreakdownLoading ? (
             selectedIncomeBreakdownEvents.length > 0 ? (
               <TableContainer sx={{ maxHeight: 360, border: `1px solid ${theme.borderSoft}`, borderRadius: '8px' }}>
@@ -5349,6 +5397,7 @@ const topLocations = useMemo(() => {
             <Button
               onClick={() => void handleDelete(confirmDeleteEvent.id)}
               variant='contained'
+              aria-busy={deletingEventId === confirmDeleteEvent.id}
               disabled={deletingEventId === confirmDeleteEvent.id}
               sx={{
                 background: '#e11d48',
@@ -5360,7 +5409,7 @@ const topLocations = useMemo(() => {
               }}
             >
               {deletingEventId === confirmDeleteEvent.id
-                ? 'Removing...'
+                ? <Skeleton animation='wave' width={70} height={22} />
                 : confirmDeleteEvent.recurringSeriesId ? 'Skip this Sunday' : 'Delete event'}
             </Button>
           </DialogActions>
