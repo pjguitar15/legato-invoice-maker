@@ -117,6 +117,14 @@ test('responsive dashboard, business insights, theme and document navigation', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   const row = page.locator('[data-event-row]').first()
   const table = page.getByRole('table', { name: 'Events list' })
+  const order = await row.locator('td[data-field]').evaluateAll(cells => cells.map(cell => cell.getAttribute('data-field')))
+  expect(order.slice(0, 4)).toEqual(['complete', 'event', 'status', 'date'])
+  expect(order.slice(-3)).toEqual(['type', 'package', 'actions'])
+  if (!isMobile) {
+    const headers = await table.getByRole('columnheader').allTextContents()
+    expect(headers.slice(1, 4)).toEqual(['Event', 'Status', 'Date'])
+    expect(headers.slice(-3)).toEqual(['Service', 'Package', 'Actions'])
+  }
   if (isMobile) {
     expect(await row.evaluate(el => getComputedStyle(el).display)).toBe('grid')
     expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
@@ -125,8 +133,9 @@ test('responsive dashboard, business insights, theme and document navigation', a
     expect(await row.evaluate(el => getComputedStyle(el).display)).toBe('table-row')
     const date = row.locator('[data-field="date"]')
     expect(await date.evaluate(el => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-    await table.evaluate(el => { el.parentElement!.scrollLeft = el.parentElement!.scrollWidth })
     await expect(row.locator('[data-field="status"]')).toBeInViewport()
+    await table.evaluate(el => { el.parentElement!.scrollLeft = el.parentElement!.scrollWidth })
+    await expect(row.locator('[data-field="package"]')).toBeInViewport()
     await expect(row.getByRole('button', { name: /Actions for Seaside/ })).toBeInViewport()
     await table.evaluate(el => { el.parentElement!.scrollLeft = 0 })
   }
@@ -174,6 +183,20 @@ test('responsive dashboard, business insights, theme and document navigation', a
 
 test('search, filters, event editor and dashboard views remain operational', async ({ page, isMobile }) => {
   await openDashboard(page)
+  const includeCompleted = page.getByRole('checkbox', { name: 'Include completed' })
+  await expect(includeCompleted).not.toBeChecked()
+  await expect(page.getByText('Community concert', { exact: true })).toHaveCount(0)
+  await includeCompleted.check()
+  await expect(page.getByText('Community concert', { exact: true })).toBeVisible()
+  await includeCompleted.uncheck()
+  await expect(page.getByText('Community concert', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(includeCompleted).toBeDisabled()
+  await expect(page.getByText('Community concert', { exact: true })).toBeVisible()
+  await expect(page.getByText(event.name, { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'All scheduled', exact: true }).click()
+  await expect(includeCompleted).not.toBeChecked()
+  await expect(page.getByText(event.name, { exact: true })).toBeVisible()
   const search = page.getByPlaceholder('Search events')
   await search.fill('nonexistent event')
   await expect(page.getByText('No events match this view.')).toBeVisible()

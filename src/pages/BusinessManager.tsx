@@ -239,18 +239,18 @@ const getCrewEventBreakdown = (records: CrewPayrollRecord[], crewId: string) => 
 
 const tableColumns: Array<{ key: ColumnKey; label: string }> = [
   { key: 'event', label: 'Event' },
+  { key: 'status', label: 'Status' },
   { key: 'date', label: 'Date' },
   { key: 'client', label: 'Client / Church' },
   { key: 'location', label: 'Location' },
-  { key: 'type', label: 'Service' },
-  { key: 'package', label: 'Package' },
   { key: 'amount', label: 'Amount' },
   { key: 'paid', label: 'Paid' },
   { key: 'balance', label: 'Balance' },
   { key: 'expenses', label: 'Total Expenses' },
   { key: 'income', label: 'Income' },
   { key: 'source', label: 'Source' },
-  { key: 'status', label: 'Status' },
+  { key: 'type', label: 'Service' },
+  { key: 'package', label: 'Package' },
 ]
 
 const eventStatuses = [
@@ -1445,6 +1445,11 @@ const EventTableSkeletonRows = ({
             </Stack>
           </TableCell>
         ) : null}
+        {visibleColumns.status ? (
+          <TableCell>
+            <TableSkeletonLine width={86} height={24} />
+          </TableCell>
+        ) : null}
         {visibleColumns.date ? (
           <TableCell sx={{ whiteSpace: 'nowrap' }}>
             <Stack spacing={0.75}>
@@ -1461,16 +1466,6 @@ const EventTableSkeletonRows = ({
         {visibleColumns.location ? (
           <TableCell sx={{ width: 190, maxWidth: 220 }}>
             <TableSkeletonLine width='78%' />
-          </TableCell>
-        ) : null}
-        {visibleColumns.type ? (
-          <TableCell sx={{ width: 120, maxWidth: 130 }}>
-            <TableSkeletonLine width='68%' />
-          </TableCell>
-        ) : null}
-        {visibleColumns.package ? (
-          <TableCell sx={{ width: 150, maxWidth: 160 }}>
-            <TableSkeletonLine width='76%' />
           </TableCell>
         ) : null}
         {visibleColumns.amount ? (
@@ -1503,9 +1498,14 @@ const EventTableSkeletonRows = ({
             <TableSkeletonLine width='70%' />
           </TableCell>
         ) : null}
-        {visibleColumns.status ? (
-          <TableCell>
-            <TableSkeletonLine width={86} height={24} />
+        {visibleColumns.type ? (
+          <TableCell sx={{ width: 120, maxWidth: 130 }}>
+            <TableSkeletonLine width='68%' />
+          </TableCell>
+        ) : null}
+        {visibleColumns.package ? (
+          <TableCell sx={{ width: 150, maxWidth: 160 }}>
+            <TableSkeletonLine width='76%' />
           </TableCell>
         ) : null}
         <TableCell align='right'>
@@ -3422,13 +3422,13 @@ const topLocations = useMemo(() => {
                 <Chip
                   key={item.key}
                   label={item.label}
+                  aria-pressed={savedView === item.key}
                   clickable
                   color={savedView === item.key ? 'primary' : 'default'}
                   variant={savedView === item.key ? 'filled' : 'outlined'}
                   onClick={() => {
                     setSavedView(item.key)
                     setPage(0)
-                    if (item.key === 'completed') setHideDone(false)
                   }}
                   sx={{ flex: '0 0 auto', borderRadius: '8px', px: 0.5 }}
                 />
@@ -3454,27 +3454,12 @@ const topLocations = useMemo(() => {
                   maxWidth: { xs: 'none', md: 360 },
                 }}
               />
-              <Chip
-                label={hideDone ? 'Show done' : 'Hide done'}
-                clickable
-                variant='outlined'
-                onClick={() => {
-                  setHideDone((prev) => !prev)
-                  setPage(0)
-                }}
-                sx={{
-                  flex: '0 0 auto',
-                  borderRadius: '8px',
-                  px: 0.5,
-                  borderColor: hideDone ? 'var(--border)' : '#22c55e',
-                  color: hideDone ? 'var(--muted)' : '#22c55e',
-                }}
-              />
+
             </Box>
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(auto-fit, minmax(115px, 1fr))' },
+                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'minmax(110px, 1fr) minmax(120px, 1.15fr) minmax(80px, .75fr) minmax(90px, .85fr) minmax(80px, .75fr) minmax(90px, .85fr) minmax(125px, 1.2fr) minmax(115px, 1.1fr)' },
                 gap: 1,
                 padding: { xs: 1.5, md: 2 },
                 borderBottom: '1px solid var(--borderSoft)',
@@ -3488,7 +3473,7 @@ const topLocations = useMemo(() => {
                 aria-expanded={mobileFiltersOpen}
                 sx={{
                   display: { xs: 'inline-flex', md: 'none' },
-                  gridColumn: '1 / -1',
+                  gridColumn: { xs: '1 / 2', sm: '1 / 2' },
                   minHeight: 38,
                   px: 1.25,
                   justifySelf: 'start',
@@ -3498,6 +3483,14 @@ const topLocations = useMemo(() => {
                   {mobileFiltersOpen ? 'Hide filters' : 'Show filters'}
                 </Box>
               </Button>
+              <FormControlLabel
+                control={<Checkbox size='small' checked={savedView === 'completed' || !hideDone}
+                  disabled={savedView === 'completed'}
+                  onChange={(event) => { setHideDone(!event.target.checked); setPage(0) }} />}
+                label='Include completed'
+                sx={{ m: 0, minWidth: 0, gridColumn: { xs: '2 / -1', md: 'auto' }, alignSelf: 'center', '& .MuiFormControlLabel-label': { fontSize: 12.5, fontWeight: 600, lineHeight: 1.3 } }}
+              />
+
               <TextField
                 select
                 label='Record type'
@@ -3848,6 +3841,20 @@ const topLocations = useMemo(() => {
                             </Typography>
                           </TableCell>
                         ) : null}
+                        {visibleColumns.status ? (
+                          <TableCell data-field='status' data-label='Status'>
+                            <Chip
+                              label={event.status || 'No status'}
+                              size='small'
+                              sx={{
+                                background: tone.bg,
+                                color: tone.color,
+                                border: `1px solid ${tone.border}`,
+                                fontWeight: 620,
+                              }}
+                            />
+                          </TableCell>
+                        ) : null}
                         {visibleColumns.date ? (
                           <TableCell data-field='date' data-label='Date & ingress' sx={{ whiteSpace: 'nowrap' }}>
                             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{formatEventDateRange(event)}</Typography>
@@ -3865,6 +3872,38 @@ const topLocations = useMemo(() => {
                           <TableCell data-field='location' data-label='Venue' sx={{ width: 190, maxWidth: 220 }}>
                             <Typography noWrap sx={{ fontSize: 13 }}>
                               {event.location || 'No location'}
+                            </Typography>
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.amount ? (
+                          <TableCell data-field='amount' data-label='Amount' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13 }}>
+                            {event.agreedAmount == null ? '-' : peso.format(event.agreedAmount)}
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.paid ? (
+                          <TableCell data-field='paid' data-label='Paid' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
+                            {event.amountPaid == null ? '-' : peso.format(event.amountPaid)}
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.balance ? (
+                          <TableCell data-field='balance' data-label='Balance' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: getBalance(event) > 0 ? '#f43f5e' : 'var(--muted)' }}>
+                            {event.agreedAmount == null ? '-' : peso.format(getBalance(event))}
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.expenses ? (
+                          <TableCell data-field='expenses' data-label='Expenses' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
+                            {peso.format(event.expenseTotal)}
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.income ? (
+                          <TableCell data-field='income' data-label='Income' sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontSize: 13, color: getIncome(event) < 0 ? '#f43f5e' : 'var(--text)' }}>
+                            {event.agreedAmount == null ? '-' : peso.format(getIncome(event))}
+                          </TableCell>
+                        ) : null}
+                        {visibleColumns.source ? (
+                          <TableCell data-field='source' data-label='Source' sx={{ width: 130, maxWidth: 150 }}>
+                            <Typography noWrap sx={{ fontSize: 13 }}>
+                              {event.bookingSource || 'Unknown'}
                             </Typography>
                           </TableCell>
                         ) : null}
@@ -3908,52 +3947,6 @@ const topLocations = useMemo(() => {
                                 </Stack>
                               )
                             })()}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.amount ? (
-                          <TableCell data-field='amount' data-label='Amount' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13 }}>
-                            {event.agreedAmount == null ? '-' : peso.format(event.agreedAmount)}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.paid ? (
-                          <TableCell data-field='paid' data-label='Paid' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
-                            {event.amountPaid == null ? '-' : peso.format(event.amountPaid)}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.balance ? (
-                          <TableCell data-field='balance' data-label='Balance' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: getBalance(event) > 0 ? '#f43f5e' : 'var(--muted)' }}>
-                            {event.agreedAmount == null ? '-' : peso.format(getBalance(event))}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.expenses ? (
-                          <TableCell data-field='expenses' data-label='Expenses' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
-                            {peso.format(event.expenseTotal)}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.income ? (
-                          <TableCell data-field='income' data-label='Income' sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontSize: 13, color: getIncome(event) < 0 ? '#f43f5e' : 'var(--text)' }}>
-                            {event.agreedAmount == null ? '-' : peso.format(getIncome(event))}
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.source ? (
-                          <TableCell data-field='source' data-label='Source' sx={{ width: 130, maxWidth: 150 }}>
-                            <Typography noWrap sx={{ fontSize: 13 }}>
-                              {event.bookingSource || 'Unknown'}
-                            </Typography>
-                          </TableCell>
-                        ) : null}
-                        {visibleColumns.status ? (
-                          <TableCell data-field='status' data-label='Status'>
-                            <Chip
-                              label={event.status || 'No status'}
-                              size='small'
-                              sx={{
-                                background: tone.bg,
-                                color: tone.color,
-                                border: `1px solid ${tone.border}`,
-                                fontWeight: 620,
-                              }}
-                            />
                           </TableCell>
                         ) : null}
                         <TableCell data-field='actions' align='right' sx={{ whiteSpace: 'nowrap', width: 64 }}>
