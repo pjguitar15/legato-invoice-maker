@@ -1,9 +1,12 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type FocusEvent,
   type ReactNode,
 } from 'react'
@@ -82,11 +85,7 @@ const signatureAssetModules = import.meta.glob(
 ) as Record<string, string>
 const philsonSignature = Object.values(signatureAssetModules)[0]
 
-const getTerms = (eventDurationHours: number) => [
-  {
-    title: 'Event Duration',
-    body: `Our standard service covers up to ${eventDurationHours} ${eventDurationHours === 1 ? 'hour' : 'hours'} of event time, including programme proper and live performances. Additional hours will be charged at P2,000 per hour.`,
-  },
+const terms = [
   {
     title: 'Crew Meals',
     body: 'The client shall provide crew meals for all Legato Sounds & Lights personnel assigned to the event.',
@@ -620,19 +619,111 @@ const TermsHeadingBlock = () => (
   </Box>
 )
 
+// Only the visible preview receives the editor. Measurement and PDF pages
+// render the same duration as plain document text.
+const EventDurationEditorContext = createContext<{
+  value: string
+  invalid: boolean
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void
+} | null>(null)
+
+const EventDurationText = ({ hours }: { hours: number }) => {
+  const editor = useContext(EventDurationEditorContext)
+  const [editing, setEditing] = useState(false)
+
+  return (
+    <>
+      Our standard service covers up to{' '}
+      {!editor ? hours : editing || editor.invalid ? (
+        <Box
+          component='input'
+          type='number'
+          name='eventDurationHours'
+          inputMode='decimal'
+          min={0}
+          step='any'
+          aria-label='Event duration (hours)'
+          aria-invalid={editor.invalid}
+          autoFocus
+          value={editor.value}
+          onChange={editor.onChange}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={() => {
+            if (!editor.invalid) setEditing(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
+          }}
+          sx={{
+            appearance: 'textfield',
+            '&::-webkit-inner-spin-button, &::-webkit-outer-spin-button': {
+              appearance: 'none',
+              margin: 0,
+            },
+            width: `${Math.max(2, Math.min(8, editor.value.length + 1))}ch`,
+            font: 'inherit',
+            color: 'inherit',
+            lineHeight: 'inherit',
+            textAlign: 'center',
+            padding: '0 2px',
+            boxSizing: 'content-box',
+            border: '1px solid',
+            borderColor: editor.invalid ? '#d92d20' : '#4a90e2',
+            borderRadius: '3px',
+            background: '#fff',
+            outline: 'none',
+          }}
+        />
+      ) : (
+        <Box
+          component='button'
+          type='button'
+          aria-label={`Edit event duration, ${hours} ${hours === 1 ? 'hour' : 'hours'}`}
+          onClick={() => setEditing(true)}
+          sx={{
+            font: 'inherit',
+            lineHeight: 'inherit',
+            color: 'inherit',
+            cursor: 'text',
+            background: 'rgba(74, 144, 226, 0.07)',
+            border: 0,
+            borderBottom: '1px dashed #4a90e2',
+            borderRadius: '2px',
+            padding: '0 3px',
+            '&:focus-visible': { outline: '2px solid #4a90e2' },
+          }}
+        >
+          {hours}
+        </Box>
+      )}{' '}
+      {hours === 1 ? 'hour' : 'hours'} of event time, including programme proper and live performances. Additional hours will be charged at P2,000 per hour.
+      {editor?.invalid && (
+        <Box component='span' role='alert' sx={{ display: 'block', color: '#b42318', fontSize: 12 }}>
+          Enter a duration greater than zero.
+        </Box>
+      )}
+    </>
+  )
+}
+
 const TermBlock = ({
   index,
-  term,
+  title,
+  children,
 }: {
   index: number
-  term: ReturnType<typeof getTerms>[number]
+  title: string
+  children: ReactNode
 }) => (
   <Box>
     <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
-      {index + 1}. {term.title}
+      {index + 1}. {title}
     </Typography>
     <Typography sx={{ fontSize: 13.5, lineHeight: 1.45 }}>
-      {term.body}
+      {children}
     </Typography>
   </Box>
 )
@@ -745,9 +836,18 @@ const buildDocumentBlocks = ({
       paginationBuffer: 12,
       keepWithNext: true,
     },
-    ...getTerms(eventDurationHours).map((term, index) => ({
-      id: `term-${index + 1}`,
-      node: <TermBlock index={index} term={term} />,
+    {
+      id: 'term-1',
+      node: (
+        <TermBlock index={0} title='Event Duration'>
+          <EventDurationText hours={eventDurationHours} />
+        </TermBlock>
+      ),
+      paginationBuffer: 28,
+    },
+    ...terms.map((term, index) => ({
+      id: `term-${index + 2}`,
+      node: <TermBlock index={index + 1} title={term.title}>{term.body}</TermBlock>,
       paginationBuffer: 28,
     })),
   ]
@@ -1388,23 +1488,6 @@ const ReviewInvoice = () => {
             {isExporting ? 'Exporting…' : 'Export PDF'}
           </Button>
         </Box>
-        {editMode && documentType !== 'Acknowledgement Receipt' && (
-          <TextField
-            label='Event duration (hours)'
-            name='eventDurationHours'
-            type='number'
-            size='small'
-            value={formValues.eventDurationHours}
-            onChange={handleFieldChange}
-            error={invalidEventDuration}
-            helperText={invalidEventDuration ? 'Enter a duration greater than zero.' : undefined}
-            slotProps={{ htmlInput: { min: 0, step: 'any', inputMode: 'decimal' } }}
-            sx={{
-              width: { xs: '100%', sm: 200 },
-              '& .MuiOutlinedInput-root': { borderRadius: '8px' },
-            }}
-          />
-        )}
       </Box>
 
       {editMode ? (
@@ -1460,7 +1543,13 @@ const ReviewInvoice = () => {
                 },
               }}
             >
-              <PageContent blocks={pageBlocks} />
+              <EventDurationEditorContext.Provider value={editMode ? {
+                value: formValues.eventDurationHours,
+                invalid: invalidEventDuration,
+                onChange: handleFieldChange,
+              } : null}>
+                <PageContent blocks={pageBlocks} />
+              </EventDurationEditorContext.Provider>
             </Box>
           ))}
         </Box>
