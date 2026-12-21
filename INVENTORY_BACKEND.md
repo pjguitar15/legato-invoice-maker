@@ -20,3 +20,17 @@ Live API requires explicit `INVENTORY_LIVE_ENABLED=true` and server-only `INVENT
 Atomic MongoDB compare-and-swap state updates prevent concurrently oversubscribing stock. Duplicate request IDs are replay-safe; the server also detects rapid equivalent movements. Offline/uncertain delivery is queued as one pending preview command with an explicit retry preserving its ID. Local demo is separate and cannot be uploaded as real inventory.
 
 The state aggregate is deliberately capped at 1,000 catalogue items, 5,000 movements and 8,000 command IDs; migrate to a normalized multi-collection ledger with transactional stock counters before scaling. Condition transitions currently apply to an entire catalogue entry: track repair-sensitive equipment individually. Package presets, kit component counts, direct event transfers, supervisor-approved reversal, individual crew accounts/permissions, and full offline queueing are future steps. Existing events are not mutated by inventory code.
+
+## Automated tests
+
+Use Node.js 24 and install the test browser once:
+
+```sh
+npm ci
+npx playwright install --with-deps chromium
+npm run test:unit
+npm run test:e2e
+npx playwright show-report
+```
+
+Run `npm run test:e2e:ui` for interactive debugging. The suite starts a separate local Vite server with test-only credentials, exercises desktop and iPhone-sized Chromium sessions, and isolates local demo data. The shared preview retry scenario uses a mocked API; camera decoding uses a generated QR video stream. Tests do not access production event data, a real MongoDB instance, or a physical phone camera.
