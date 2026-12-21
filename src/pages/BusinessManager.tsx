@@ -3169,6 +3169,7 @@ const topLocations = useMemo(() => {
                 {colorMode === 'light' ? 'Dark' : 'Light'}
               </Box>
             </Button>
+            <Button component={RouterLink} to='/inventory' variant='outlined' size='small' startIcon={<FiCheckSquare />} aria-label='Open inventory' sx={{ textTransform: 'none', flexShrink: 0, minWidth: { xs: 36, sm: 0 }, px: { xs: 0.8, sm: 2 } }}><Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>Inventory</Box></Button>
             <Button
               className='mobile-header-action'
               aria-label='Open invoice maker'

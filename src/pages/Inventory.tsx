@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, Card, Chip, CssBaseline, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Checkbox, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
+import { createTheme, ThemeProvider } from '@mui/material/styles'
+import { FiArrowLeft, FiBox, FiCamera, FiCheckCircle, FiClipboard, FiPlus, FiSearch, FiTruck } from 'react-icons/fi'
+import { Link } from 'react-router'
+import QRCode from 'qrcode'
+import Scanner from '../inventory/Scanner'
+import { InventoryApiError, requestInventory } from '../inventory/api'
+import type { Command, Connection, Snapshot } from '../inventory/api'
+import { actions, count, demo, eventBalance, reserve, stock, transact, otherReservations } from '../inventory/model'
+import type { Action, Item, Movement, State, Kind } from '../inventory/model'
+
+const key='legato-inventory-demo-v1'
+const theme=createTheme({palette:{mode:'light',primary:{main:'#4f46e5'},secondary:{main:'#0f766e'},background:{default:'#f6f7f9',paper:'#fff'},text:{primary:'#111827',secondary:'#667085'}},shape:{borderRadius:12},typography:{fontFamily:'Inter, system-ui, sans-serif',button:{textTransform:'none',fontWeight:650},h4:{fontWeight:750,letterSpacing:'-.045em'},h6:{fontWeight:700,letterSpacing:'-.02em'}},components:{MuiCard:{defaultProps:{variant:'outlined'},styleOverrides:{root:{borderColor:'#dde5ef'}}}}})
+const categories=['Audio','Lighting','LED Walls','Accessories','Other']
+const vehicles=['L300','Truck 2','Other vehicle']
+const initial=()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as State:structuredClone(demo)}catch{return structuredClone(demo)}}
+const previewKey='legato-inventory-preview-session-v1'
+const storedSession=()=>localStorage.getItem(previewKey)||crypto.randomUUID()
+const freshItem=():Item=>({id:'',code:'',name:'',category:'Audio',kind:'individual',quantity:1,condition:'good',ownership:'owned'})
+const formatTime=(s:string)=>new Date(s).toLocaleString()
+export default function Inventory({standalone=false}:{standalone?:boolean}){
+ const [state,setState]=useState<State>(initial)
+ const [connection,setConnection]=useState<Connection|null>(null)
+ const [connectionOpen,setConnectionOpen]=useState(false)
+ const [sessionCode,setSessionCode]=useState(storedSession)
+ const [connectionMode,setConnectionMode]=useState<'preview'|'live'>('preview')
+ const [accessToken,setAccessToken]=useState('')
+ const [pending,setPending]=useState<Command|null>(null)
+ const [busy,setBusy]=useState(false)
+ const activeRequest=useRef(false)
+ const version=useRef(-1)
+ const [tab,setTab]=useState('catalog')
+ const [search,setSearch]=useState('')
+ const [category,setCategory]=useState('All')
+ const [owned,setOwned]=useState('All')
+ const [eventId,setEventId]=useState(state.events[0]?.id||'')
+ const [vehicle,setVehicle]=useState(vehicles[0])
+ const [actor,setActor]=useState('')
+ const [action,setAction]=useState<Action>('load')
+ const [code,setCode]=useState('')
+ const [itemId,setItemId]=useState('')
+ const [qty,setQty]=useState('1')
+ const [reason,setReason]=useState('')
+ const [method,setMethod]=useState<'scan'|'manual'>('manual')
+ const [camera,setCamera]=useState(false)
+ const [error,setError]=useState('')
+ const [notice,setNotice]=useState('')
+ const [confirm,setConfirm]=useState(false)
+ const [add,setAdd]=useState(false)
+ const [draft,setDraft]=useState<Item>(freshItem)
+ const [label,setLabel]=useState<Item|null>(null)
+ const [qr,setQr]=useState('')
+ const [planQty,setPlanQty]=useState('1')
+ const item=state.items.find(i=>i.id===itemId)
+ const event=state.events.find(e=>e.id===eventId)
+ const balance=item?eventBalance(state,item.id,eventId):null
+ const repetitive=state.movements.some(m=>m.itemId===itemId&&m.eventId===eventId&&m.action===action&&m.vehicle===vehicle&&m.quantity===Number(qty)&&Math.abs(Date.now()-Date.parse(m.recordedAt||m.timestamp))<30000)
+ useEffect(()=>{if(!label){setQr('');return}let active=true;QRCode.toDataURL(label.code,{width:300,margin:2}).then(v=>{if(active)setQr(v)}).catch(()=>{if(active)setQr('')});return()=>{active=false}},[label])
+ const save=(next:State)=>{localStorage.setItem(key,JSON.stringify(next));setState(next)}
+ const accept=(reply:Snapshot)=>{if(reply.version>=version.current){version.current=reply.version;setState(reply.state);setEventId(old=>reply.state.events.some(e=>e.id===old)?old:reply.state.events[0]?.id||'')}}
+ useEffect(()=>{
+  if(!connection)return
+  let running=true
+  const controller=new AbortController()
+  const timer=setInterval(()=>{if(activeRequest.current)return;requestInventory(connection,undefined,controller.signal).then(reply=>{if(running)accept(reply)}).catch(()=>{})},10000)
+  return()=>{running=false;clearInterval(timer);controller.abort()}
+ },[connection])
+ const attempt=async(fn:()=>void|Promise<void>)=>{
+  if(activeRequest.current)return
+  activeRequest.current=true;setBusy(true);setError('');setNotice('')
+  try{await fn()}catch(e){setError(e instanceof Error?e.message:'Unable to save.')}finally{activeRequest.current=false;setBusy(false)}
+ }
+ const connect=()=>attempt(async()=>{
+  const next:Connection={mode:connectionMode,session:sessionCode.trim(),token:accessToken.trim()}
+  if(next.mode==='preview'&&!/^[a-f0-9-]{36}$/i.test(next.session))throw Error('Enter a valid preview session code.')
+  if(next.mode==='live'&&!next.token)throw Error('Enter your inventory access token.')
+  const reply=await requestInventory(next)
+  version.current=-1;accept(reply);setConnection(next)
+  if(next.mode==='preview'){localStorage.setItem(previewKey,next.session);setPending(JSON.parse(localStorage.getItem('legato-inventory-pending-'+next.session)||'null'))}
+  setConnectionOpen(false);setItemId('');setNotice('Connected to '+next.mode+' inventory.')
+ })
+ const disconnect=()=>{if(pending||busy)return;setConnection(null);version.current=-1;setState(initial());setEventId(initial().events[0]?.id||'');setItemId('');setNotice('Using local demo data.')}
+ const storePending=(command:Command|null)=>{
+  setPending(command)
+  if(connection?.mode==='preview'){const k='legato-inventory-pending-'+connection.session;command?localStorage.setItem(k,JSON.stringify(command)):localStorage.removeItem(k)}
+ }
+ const apply=async(command:Command,local:()=>State)=>{
+  if(!connection){save(local());return}
+  if(pending)throw Error('Retry or discard the pending request first.')
+  storePending(command)
+  try{const result=await requestInventory(connection,command);accept(result);storePending(null)}
+  catch(e){
+   // A rejected command was not applied; for failures of uncertain delivery, preserve its ID for safe retry.
+   if(e instanceof InventoryApiError&&e.status>=400&&e.status<500){storePending(null);try{accept(await requestInventory(connection))}catch{/* retain last snapshot */}}
+   throw e
+  }
+ }
+ const retry=()=>attempt(async()=>{
+  if(!connection||!pending)return
+  try{accept(await requestInventory(connection,pending));storePending(null);setNotice('Pending request synchronised.')}
+  catch(e){if(e instanceof InventoryApiError&&e.status>=400&&e.status<500){storePending(null);try{accept(await requestInventory(connection))}catch{/* keep snapshot */}}throw e}
+ })
+ const findCode=(value:string,source:'scan'|'manual')=>{
+  setCamera(false);setCode(value);setMethod(source);setConfirm(false);setError('');setNotice('')
+  const found=state.items.find(i=>i.code.toLowerCase()===value.trim().toLowerCase())
+  if(!found){setItemId('');setError('No equipment matches that code.');return}
+  setItemId(found.id);setQty(['damage','repair','good'].includes(action)?String(found.quantity):'1');setNotice('Equipment selected. Confirm the quantity and action.')
+ }
+ const selectItem=(id:string)=>{setItemId(id);setCode(state.items.find(i=>i.id===id)?.code||'');setMethod('manual');setQty(['damage','repair','good'].includes(action)?String(state.items.find(i=>i.id===id)?.quantity||1):'1');setConfirm(false);setError('')}
+ const addMovement=()=>attempt(async()=>{
+  if(!item)throw Error('Scan or choose equipment first.')
+  if(repetitive&&!confirm)throw Error('This matches the last movement. Confirm it is an intentional additional transaction.')
+  const m:Movement={id:crypto.randomUUID(),itemId,eventId,action,quantity:Number(qty),actor,vehicle,timestamp:new Date().toISOString(),reason:reason.trim(),method}
+  await apply({id:m.id,type:'move',payload:{...m,confirmedDuplicate:confirm}},()=>transact(state,m));setNotice(actions[action]+' saved for '+item.name);setItemId('');setCode('');setQty('1');setReason('');setConfirm(false)
+ })
+ const createItem=()=>attempt(async()=>{
+  if(!draft.name.trim())throw Error('Enter the equipment name.')
+  if(!Number.isSafeInteger(draft.quantity)||draft.quantity<1||(draft.kind==='individual'&&draft.quantity!==1))throw Error('Individual assets require quantity one; other types require a positive integer.')
+  if(draft.ownership==='rented'&&(!draft.supplier?.trim()||!draft.eventId))throw Error('Enter the supplier and rental event.')
+  const id=crypto.randomUUID(), value={...draft,id,code:'LGT-'+id.toUpperCase(),name:draft.name.trim()}
+  await apply({id,type:'register',payload:value},()=>({...state,items:[...state.items,value]}));setAdd(false);setNotice('Equipment registered. Open its QR label to print.')
+ })
+ const filtered=state.items.filter(i=>(category==='All'||i.category===category)&&(owned==='All'||i.ownership===owned)&&[i.name,i.code,i.supplier||''].some(v=>v.toLowerCase().includes(search.toLowerCase())))
+ const active=state.items.filter(i=>i.condition==='good')
+ const issues=state.items.filter(i=>i.condition!=='good'||i.labelDamaged)
+ const missing=state.items.reduce((n,i)=>n+(i.kind==='consumable'?0:eventBalance(state,i.id,eventId).missing),0)
+ return <ThemeProvider theme={theme}><CssBaseline/><Box sx={{minHeight:'100dvh',bgcolor:'background.default',pb:5}}>
+  <Box sx={{bgcolor:'background.paper',borderBottom:'1px solid #dde5ef',px:{xs:2,md:4},py:1.4}}><Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between"}}>{standalone?<Typography sx={{fontWeight:700}}>Legato Business Tools</Typography>:<Button component={Link} to="/" startIcon={<FiArrowLeft/>} color="inherit">Business Manager</Button>}<Chip size="small" label="Inventory" color="primary" variant="outlined"/></Stack></Box>
+  <Stack spacing={2.5} sx={{maxWidth:1120,mx:'auto',px:{xs:2,md:4},pt:{xs:2.5,md:4}}}>
+   <Box><Typography variant="overline" color="text.secondary" sx={{letterSpacing:2,fontWeight:700}}>LEGATO SOUNDS & LIGHTS</Typography><Typography variant="h4">Inventory</Typography><Typography color="text.secondary" sx={{mt:.5}}>Equipment, reservations and event movements.</Typography></Box>
+   <Card sx={{p:2}}><Stack spacing={1.5}><Stack direction="row" sx={{alignItems:'center',justifyContent:'space-between',gap:1}}><Box><Typography sx={{fontWeight:700}}>{connection ? (connection.mode==='preview'?'Shared preview':'Live inventory'):'Local demo'}</Typography><Typography variant="body2" color="text.secondary">{connection ? (connection.mode==='preview'?'Sample data shared by devices using the same session code.':'Connected to the live inventory API.'):'Sample records on this device only. Connect a shared preview to test two devices.'}</Typography></Box><Chip size="small" color={connection?'success':'default'} label={connection?'Connected':'Local'}/></Stack><Stack direction="row" spacing={1} sx={{flexWrap:'wrap'}}>{connection?<><Button disabled={busy||!!pending} variant="outlined" onClick={disconnect}>Disconnect</Button><Button disabled={busy} onClick={()=>attempt(async()=>{accept(await requestInventory(connection));setNotice('Inventory refreshed.')})}>Refresh</Button>{connection.mode==='preview'&&<Button onClick={()=>navigator.clipboard.writeText(connection.session).then(()=>setNotice('Preview session code copied.')).catch(()=>setError('Unable to copy session code.'))}>Copy session code</Button>}</>:<Button variant="outlined" onClick={()=>setConnectionOpen(true)}>Connect shared preview</Button>}</Stack>{pending&&<Alert severity="warning" action={<Button disabled={busy} onClick={retry}>Retry</Button>}>A request is awaiting delivery. Retry uses the same ID to prevent duplicate stock changes.</Alert>}</Stack></Card>
+   <Box sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,minmax(0,1fr))',md:'repeat(4,minmax(0,1fr))'},gap:1.5}}>
+    {[['Catalogue',state.items.length,FiBox],['Available units',active.reduce((n,i)=>n+stock(state,i),0),FiCheckCircle],['Needs attention',issues.length,FiClipboard],['Event outstanding',missing,FiTruck]].map(([name,value,Icon])=><Card key={String(name)} sx={{p:2}}><Box sx={{color:'primary.main',mb:.5}}>{typeof Icon==='function'&&<Icon size={19}/>}</Box><Typography color="text.secondary" variant="body2">{String(name)}</Typography><Typography variant="h5" sx={{fontWeight:750}}>{String(value)}</Typography></Card>)}
+   </Box>
+   <Tabs value={tab} onChange={(_,v:string)=>{setTab(v);setError('');setNotice('')}} variant="scrollable" scrollButtons="auto" sx={{borderBottom:'1px solid #dde5ef'}}><Tab value="catalog" label="Equipment"/><Tab value="operations" label="Event operations"/><Tab value="history" label="Activity"/></Tabs>
+   {error&&<Alert severity="error" onClose={()=>setError('')}>{error}</Alert>}{notice&&<Alert severity="success" onClose={()=>setNotice('')}>{notice}</Alert>}
+   {tab==='catalog'&&<>
+    <Stack direction={{xs:'column',sm:'row'}} spacing={1.2}><TextField fullWidth size="small" label="Search equipment" value={search} onChange={e=>setSearch(e.target.value)} slotProps={{input:{startAdornment:<FiSearch style={{marginRight:8}}/>}}}/><TextField select size="small" label="Category" value={category} onChange={e=>setCategory(e.target.value)} sx={{minWidth:150}}>{['All',...categories].map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField><TextField select size="small" label="Ownership" value={owned} onChange={e=>setOwned(e.target.value)} sx={{minWidth:140}}>{['All','owned','rented'].map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField><Button variant="contained" startIcon={<FiPlus/>} onClick={()=>{setDraft(freshItem());setAdd(true)}} sx={{whiteSpace:'nowrap'}}>Add equipment</Button></Stack>
+    <Stack spacing={1.2}>{filtered.length===0&&<Typography color="text.secondary">No matching equipment.</Typography>}{filtered.map(i=><Card key={i.id} sx={{p:2}}><Stack spacing={1.1}><Stack direction="row" sx={{justifyContent:"space-between",alignItems:"flex-start",gap:1}}><Box sx={{minWidth:0}}><Typography variant="subtitle1" sx={{fontWeight:700}}>{i.name}</Typography><Typography variant="caption" color="text.secondary">{i.code} · {i.category} · {i.kind}</Typography>{i.supplier&&<Typography variant="body2" color="text.secondary">Rental: {i.supplier}</Typography>}</Box><Box sx={{textAlign:'right',flexShrink:0}}><Typography variant="h6">{i.condition==='good'?stock(state,i):0}/{i.quantity}</Typography><Typography variant="caption" color="text.secondary">available</Typography></Box></Stack><Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:.6}}><Chip size="small" label={i.ownership} variant="outlined"/><Chip size="small" color={i.condition==='good'?'success':'warning'} label={i.condition}/>{i.labelDamaged&&<Chip size="small" color="warning" label="Replace QR label"/>}</Stack><Divider/><Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}><Button size="small" onClick={()=>setLabel(i)}>QR label</Button><Button size="small" onClick={()=>{selectItem(i.id);setTab('operations')}}>Manage equipment</Button></Stack></Stack></Card>)}</Stack>
+   </>}
+   {tab==='operations'&&<>
+    <Card sx={{p:2.5}}><Stack spacing={2}><Typography variant="h6">Event & transport</Typography><TextField select label="Event" value={eventId} onChange={e=>{setEventId(e.target.value);setConfirm(false)}}>{state.events.map(e=><MenuItem key={e.id} value={e.id}>{e.name} · {e.start}{e.cancelled?' (cancelled)':''}</MenuItem>)}</TextField>{event&&<Typography color="text.secondary" variant="body2">{event.start} to {event.end}</Typography>}<Stack direction={{xs:'column',sm:'row'}} spacing={1.5}><TextField fullWidth label="Crew member" value={actor} onChange={e=>setActor(e.target.value)}/><TextField select fullWidth label="Vehicle" value={vehicle} onChange={e=>{setVehicle(e.target.value);setConfirm(false)}}>{vehicles.map(v=><MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField></Stack></Stack></Card>
+    <Card sx={{p:2.5}}><Stack spacing={2}><Typography variant="h6">Capture a movement</Typography><TextField select label="Action" value={action} onChange={e=>{setAction(e.target.value as Action);if(item&&['damage','repair','good'].includes(e.target.value))setQty(String(item.quantity));setConfirm(false)}}>{Object.entries(actions).map(([v,l])=><MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField><Button variant="contained" color="primary" size="large" startIcon={<FiCamera/>} onClick={()=>setCamera(true)}>Scan QR code</Button>{camera&&<Scanner onResult={v=>findCode(v,'scan')} onClose={()=>setCamera(false)}/>}<Stack direction="row" spacing={1}><TextField fullWidth label="Equipment code" value={code} onChange={e=>setCode(e.target.value)}/><Button variant="outlined" onClick={()=>findCode(code,'manual')}>Find</Button></Stack><TextField select label="Or search catalogue" value={itemId} onChange={e=>selectItem(e.target.value)}><MenuItem value="">Choose equipment</MenuItem>{state.items.map(i=><MenuItem key={i.id} value={i.id}>{i.name} · {i.code}</MenuItem>)}</TextField>{item&&balance&&<><Alert severity="info">{item.name}: {balance.loaded} loaded, {balance.packed} packed, {balance.checked} checked in. {stock(state,item)} warehouse units; {otherReservations(state,item.id,eventId)} reserved elsewhere.</Alert>{item.labelDamaged&&<Alert severity="warning">QR label needs replacement.</Alert>}<TextField label="Quantity" type="number" value={qty} onChange={e=>{setQty(e.target.value);setConfirm(false)}}/><TextField label={method==='manual'?'Reason for manual entry (required)':'Notes / condition details'} value={reason} onChange={e=>setReason(e.target.value)} multiline minRows={2}/>{repetitive&&<FormControlLabel control={<Checkbox checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>} label="I confirm this is an additional movement, not an accidental duplicate."/>}<Button variant="contained" color="secondary" disabled={busy||!!pending} onClick={addMovement}>Confirm {actions[action].toLowerCase()}</Button><Divider/><Typography sx={{fontWeight:700}}>Planned quantity</Typography><Stack direction="row" spacing={1}><TextField fullWidth label="Reserve units (0 to release)" type="number" value={planQty} onChange={e=>setPlanQty(e.target.value)}/><Button variant="outlined" disabled={busy||!!pending} onClick={()=>attempt(async()=>{const payload={eventId,itemId,quantity:Number(planQty)};await apply({id:crypto.randomUUID(),type:'reserve',payload},()=>reserve(state,payload));setNotice('Reservation updated.')})}>Reserve</Button></Stack></>}</Stack></Card>
+    <Card sx={{p:2.5}}><Typography variant="h6" sx={{mb:2}}>Event checklist</Typography><Stack spacing={1.5}>{state.items.filter(i=>state.reservations.some(r=>r.itemId===i.id&&r.eventId===eventId)||state.movements.some(m=>m.itemId===i.id&&m.eventId===eventId)).map(i=>{const b=eventBalance(state,i.id,eventId),p=state.reservations.find(r=>r.itemId===i.id&&r.eventId===eventId)?.quantity||0;return <Box key={i.id}><Typography sx={{fontWeight:700}}>{i.name}</Typography><Typography variant="body2" color="text.secondary">Planned {p} · Loaded {b.loaded} · Packed {b.packed} · Checked in {b.checked}</Typography><Stack direction="row" sx={{flexWrap:"wrap",gap:.5,mt:.5}}>{b.loaded!==p&&<Chip size="small" label={b.loaded>p?'Extra loaded':'Below plan'}/>}{i.kind!=='consumable'&&b.missing>0&&<Chip size="small" color="warning" label={b.missing+' not packed'}/>}{b.inReturnTransit>0&&<Chip size="small" color="info" label={b.inReturnTransit+' in return transit'}/>}{i.ownership==='rented'&&b.notReturnedToSupplier>0&&<Chip size="small" label={b.notReturnedToSupplier+' supplier return due'}/>}</Stack>{vehicles.map(v=>{const n=count(state,i.id,eventId,'pack',v)-count(state,i.id,eventId,'checkin',v);return n>0?<Typography key={v} variant="caption" sx={{display:"block"}}>{v}: {n} returning</Typography>:null})}<Divider sx={{mt:1.2}}/></Box>})}</Stack></Card>
+   </>}
+   {tab==='history'&&<Card sx={{p:2.5}}><Typography variant="h6" sx={{mb:2}}>Movement ledger</Typography>{state.movements.length===0&&<Typography color="text.secondary">No movements recorded yet.</Typography>}<Stack spacing={1.4}>{[...state.movements].reverse().map(m=><Box key={m.id}><Stack direction="row" sx={{justifyContent:"space-between",gap:1}}><Typography sx={{fontWeight:700}}>{actions[m.action]} · {m.quantity} × {state.items.find(i=>i.id===m.itemId)?.name}</Typography><Chip size="small" label={m.method}/></Stack><Typography color="text.secondary" variant="body2">{m.actor} · {m.vehicle} · {formatTime(m.timestamp)}</Typography>{m.reason&&<Typography variant="body2">{m.reason}</Typography>}<Divider sx={{mt:1}}/></Box>)}</Stack></Card>}
+  </Stack>
+  <Dialog open={connectionOpen} onClose={()=>{if(!busy)setConnectionOpen(false)}} fullWidth maxWidth="xs"><DialogTitle>Connect inventory</DialogTitle><DialogContent><Stack spacing={2} sx={{pt:1}}>{error&&<Alert severity="error">{error}</Alert>}{import.meta.env.VITE_INVENTORY_LIVE_UI==='true'&&<TextField select label="Mode" value={connectionMode} onChange={e=>setConnectionMode(e.target.value as 'preview'|'live')}><MenuItem value="preview">Isolated shared preview</MenuItem><MenuItem value="live">Live inventory</MenuItem></TextField>}{connectionMode==='preview'&&<><Alert severity="info">Use the same session code on two devices to test shared loading and returns. No real event or inventory records are changed.</Alert><TextField label="Preview session code" value={sessionCode} onChange={e=>setSessionCode(e.target.value)} multiline/><Button onClick={()=>setSessionCode(crypto.randomUUID())}>Generate new session</Button></>}<TextField type="password" label={connectionMode==='preview'?'Preview token (if configured)':'Inventory access token'} value={accessToken} onChange={e=>setAccessToken(e.target.value)}/></Stack></DialogContent><DialogActions><Button disabled={busy} onClick={()=>setConnectionOpen(false)}>Cancel</Button><Button disabled={busy} variant="contained" onClick={connect}>Connect</Button></DialogActions></Dialog>
+  <Dialog open={add} onClose={()=>setAdd(false)} fullWidth maxWidth="xs"><DialogTitle>Add equipment</DialogTitle><DialogContent><Stack spacing={2} sx={{pt:1}}>{error&&<Alert severity="error">{error}</Alert>}<TextField label="Name" value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))}/><TextField select label="Category" value={draft.category} onChange={e=>setDraft(d=>({...d,category:e.target.value}))}>{categories.map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField><TextField select label="Tracking type" value={draft.kind} onChange={e=>setDraft(d=>({...d,kind:e.target.value as Kind,quantity:e.target.value==='individual'?1:d.quantity}))}>{['individual','quantity','kit','consumable'].map(v=><MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField><TextField label="Quantity" type="number" disabled={draft.kind==='individual'} value={draft.quantity} onChange={e=>setDraft(d=>({...d,quantity:Number(e.target.value)}))}/><TextField select label="Ownership" value={draft.ownership} onChange={e=>setDraft(d=>({...d,ownership:e.target.value as Item['ownership']}))}><MenuItem value="owned">Owned</MenuItem><MenuItem value="rented">External rental</MenuItem></TextField>{draft.ownership==='rented'&&<><TextField label="Supplier" value={draft.supplier||''} onChange={e=>setDraft(d=>({...d,supplier:e.target.value}))}/><TextField select label="Rental event" value={draft.eventId||''} onChange={e=>setDraft(d=>({...d,eventId:e.target.value}))}>{state.events.map(e=><MenuItem key={e.id} value={e.id}>{e.name}</MenuItem>)}</TextField></>}</Stack></DialogContent><DialogActions><Button onClick={()=>setAdd(false)}>Cancel</Button><Button variant="contained" disabled={busy||!!pending} onClick={createItem}>Register</Button></DialogActions></Dialog>
+  <Dialog open={!!label} onClose={()=>setLabel(null)} fullWidth maxWidth="xs"><DialogTitle>Equipment QR label</DialogTitle><DialogContent><Stack sx={{alignItems:"center"}} spacing={1}>{qr&&<Box component="img" src={qr} alt={'QR for '+label?.code} sx={{width:'min(100%,300px)'}}/>}<Typography variant="h6">{label?.name}</Typography><Typography>{label?.code}</Typography><Typography variant="body2" color="text.secondary">Replacement uses the same equipment ID and code.</Typography></Stack></DialogContent><DialogActions>{qr&&<Button component="a" href={qr} download={label?.code+'.png'}>Save QR image</Button>}<Button onClick={()=>setLabel(null)}>Close</Button></DialogActions></Dialog>
+ </Box></ThemeProvider>
+}
