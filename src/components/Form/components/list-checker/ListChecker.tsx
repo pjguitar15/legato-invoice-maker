@@ -46,10 +46,10 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
           sx={{
             margin: '0 1rem',
             padding: { xs: '1rem', sm: item.isCustom ? '1.25rem' : '1.1rem 1.2rem' },
-            border: item.isCustom ? '1px solid #34445c' : '1px solid #263244',
+            border: item.isCustom ? '1px solid var(--legato-border, #34445c)' : '1px solid var(--legato-border, #263244)',
             borderLeft: item.isCustom ? '3px solid #2dd4bf' : undefined,
             borderRadius: '10px',
-            background: '#161b25',
+            background: 'var(--legato-soft, #161b25)',
             boxShadow: item.isCustom ? '0 10px 30px rgba(0, 0, 0, 0.14)' : 'none',
           }}
         >
@@ -59,7 +59,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                 {item.label}
               </Typography>
               {item.isCustom ? (
-                <Typography sx={{ fontSize: 12.5, color: '#8a9ab5' }}>
+                <Typography sx={{ fontSize: 12.5, color: 'var(--legato-muted, #8a9ab5)' }}>
                   Add the section price, then list every included extra.
                 </Typography>
               ) : null}
@@ -69,7 +69,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                 aria-label='Remove extras section'
                 onClick={() => removeCustomSection(item.id)}
                 size='small'
-                sx={{ color: '#f87171' }}
+                sx={{ color: 'var(--legato-danger, #f87171)' }}
               >
                 <FiTrash2 size={17} />
               </IconButton>
@@ -83,9 +83,9 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                 gap: 1.25,
                 mt: 2,
                 p: { xs: 1.25, sm: 1.5 },
-                border: '1px solid #263244',
+                border: '1px solid var(--legato-border, #263244)',
                 borderRadius: '8px',
-                background: '#111620',
+                background: 'var(--legato-panel, #111620)',
               }}
             >
               <TextField
@@ -144,7 +144,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
 
           <Box sx={{ ...styles.list, mt: item.isCustom ? 1.25 : 0 }}>
             {item.isCustom && item.equipment.length === 0 ? (
-              <Typography sx={{ p: 2, textAlign: 'center', fontSize: 13, color: '#8a9ab5', background: '#111620' }}>
+              <Typography sx={{ p: 2, textAlign: 'center', fontSize: 13, color: 'var(--legato-muted, #8a9ab5)', background: 'var(--legato-panel, #111620)' }}>
                 No extras added yet.
               </Typography>
             ) : null}
@@ -175,7 +175,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                         right: 44,
                         top: '50%',
                         transform: 'translateY(-50%)',
-                        color: '#f87171',
+                        color: 'var(--legato-danger, #f87171)',
                         '&:hover': { background: 'rgba(248, 113, 113, 0.12)' },
                       }}
                     >
@@ -193,10 +193,10 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                 <Box
                   sx={{
                     marginTop: '0.75rem',
-                    border: '1px solid #263244',
+                    border: '1px solid var(--legato-border, #263244)',
                     borderRadius: '8px',
                     padding: '0.5rem 0.75rem 0.65rem',
-                    background: '#111620',
+                    background: 'var(--legato-panel, #111620)',
                   }}
                 >
                   <FormControlLabel
@@ -216,7 +216,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                       '& .MuiFormControlLabel-label': {
                         fontSize: 14,
                         fontWeight: 600,
-                        color: '#c8d4e8',
+                        color: 'var(--legato-text, #c8d4e8)',
                       },
                     }}
                     labelPlacement='start'
@@ -227,7 +227,7 @@ const ListChecker = ({ showValidation = false }: { showValidation?: boolean }) =
                       sx={{
                         fontSize: 12.5,
                         lineHeight: 1.45,
-                        color: '#8a9ab5',
+                        color: 'var(--legato-muted, #8a9ab5)',
                         marginTop: '0.2rem',
                         paddingRight: '0.25rem',
                       }}

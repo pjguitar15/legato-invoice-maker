@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, Card, Chip, CssBaseline, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Checkbox, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { createTheme, ThemeProvider } from '@mui/material/styles'
-import { FiArrowLeft, FiBox, FiCamera, FiCheckCircle, FiClipboard, FiPlus, FiSearch, FiTruck } from 'react-icons/fi'
-import { Link } from 'react-router'
+import { FiBox, FiCamera, FiCheckCircle, FiClipboard, FiPlus, FiSearch, FiTruck } from 'react-icons/fi'
+import { useBusinessAppearance, type ColorMode } from '../components/businessNavigation'
 import QRCode from 'qrcode'
 import Scanner from '../inventory/Scanner'
 import { InventoryApiError, requestInventory } from '../inventory/api'
@@ -11,7 +11,14 @@ import { actions, count, demo, eventBalance, reserve, stock, transact, otherRese
 import type { Action, Item, Movement, State, Kind } from '../inventory/model'
 
 const key='legato-inventory-demo-v1'
-const theme=createTheme({palette:{mode:'light',primary:{main:'#4f46e5'},secondary:{main:'#0f766e'},background:{default:'#f6f7f9',paper:'#fff'},text:{primary:'#111827',secondary:'#667085'}},shape:{borderRadius:12},typography:{fontFamily:'Inter, system-ui, sans-serif',button:{textTransform:'none',fontWeight:650},h4:{fontWeight:750,letterSpacing:'-.045em'},h6:{fontWeight:700,letterSpacing:'-.02em'}},components:{MuiCard:{defaultProps:{variant:'outlined'},styleOverrides:{root:{borderColor:'#dde5ef'}}}}})
+const buildTheme=(mode:ColorMode)=>createTheme({
+ palette:{mode,primary:{main:mode==='dark'?'#818cf8':'#4f46e5'},secondary:{main:mode==='dark'?'#2dd4bf':'#0f766e'},
+ background:{default:mode==='dark'?'#0b111b':'#f5f7fa',paper:mode==='dark'?'#121c2a':'#fff'},
+ text:{primary:mode==='dark'?'#f8fafc':'#111827',secondary:mode==='dark'?'#b4c2d3':'#667085'},divider:mode==='dark'?'#2b3a4b':'#dde5ef'},
+ shape:{borderRadius:12},typography:{fontFamily:'Inter, system-ui, sans-serif',button:{textTransform:'none',fontWeight:650},h4:{fontWeight:750,letterSpacing:'-.045em'},h6:{fontWeight:700,letterSpacing:'-.02em'}},
+ components:{MuiCard:{defaultProps:{variant:'outlined'},styleOverrides:{root:{backgroundImage:'none'}}}}
+})
+
 const categories=['Audio','Lighting','LED Walls','Accessories','Other']
 const vehicles=['L300','Truck 2','Other vehicle']
 const liveOnly=import.meta.env.VITE_INVENTORY_LIVE_UI==='true'||window.location.hostname==='legato-invoice-maker.vercel.app'
@@ -22,6 +29,8 @@ const storedSession=()=>localStorage.getItem(previewKey)||crypto.randomUUID()
 const freshItem=():Item=>({id:'',code:'',name:'',category:'Audio',kind:'individual',quantity:1,condition:'good',ownership:'owned'})
 const formatTime=(s:string)=>new Date(s).toLocaleString()
 export default function Inventory({standalone=false}:{standalone?:boolean}){
+ const appearance=useBusinessAppearance()
+ const theme=useMemo(()=>buildTheme(appearance),[appearance])
  const [state,setState]=useState<State>(()=>liveOnly?empty():initial())
  const [connection,setConnection]=useState<Connection|null>(null)
  const [connectionOpen,setConnectionOpen]=useState(false)
@@ -87,7 +96,7 @@ export default function Inventory({standalone=false}:{standalone?:boolean}){
  const disconnect=()=>{if(pending||busy)return;setConnection(null);version.current=-1;setState(liveOnly?empty():initial());setEventId(liveOnly?'':initial().events[0]?.id||'');setItemId('');setCode('');setReason('');setLabel(null);setNotice(liveOnly?'Disconnected from live inventory.':'Using local demo data.')}
  const storePending=(command:Command|null)=>{
   setPending(command)
-  if(connection){const k=connection.mode==='live'?'legato-inventory-live-pending-v1':'legato-inventory-pending-'+connection.session;command?localStorage.setItem(k,JSON.stringify(command)):localStorage.removeItem(k)}
+  if(connection){const k=connection.mode==='live'?'legato-inventory-live-pending-v1':'legato-inventory-pending-'+connection.session;if(command)localStorage.setItem(k,JSON.stringify(command));else localStorage.removeItem(k)}
  }
  const apply=async(command:Command,local:()=>State)=>{
   if(!connection){if(liveOnly)throw Error('Connect live inventory before saving equipment.');save(local());return}
@@ -130,15 +139,15 @@ export default function Inventory({standalone=false}:{standalone?:boolean}){
  const issues=state.items.filter(i=>i.condition!=='good'||i.labelDamaged)
  const missing=state.items.reduce((n,i)=>n+(i.kind==='consumable'?0:eventBalance(state,i.id,eventId).missing),0)
  return <ThemeProvider theme={theme}><CssBaseline/><Box sx={{minHeight:'100dvh',bgcolor:'background.default',pb:5}}>
-  <Box sx={{bgcolor:'background.paper',borderBottom:'1px solid #dde5ef',px:{xs:2,md:4},py:1.4}}><Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between"}}>{standalone?<Typography sx={{fontWeight:700}}>Legato Business Tools</Typography>:<Button component={Link} to="/" startIcon={<FiArrowLeft/>} color="inherit">Business Manager</Button>}<Chip size="small" label="Inventory" color="primary" variant="outlined"/></Stack></Box>
+  {standalone&&<Box sx={{bgcolor:'background.paper',borderBottom:'1px solid',borderColor:'divider',px:2,py:1.4}}><Typography sx={{fontWeight:700}}>Legato Business Tools</Typography></Box>}
   <Stack spacing={2.5} sx={{maxWidth:1120,mx:'auto',px:{xs:2,md:4},pt:{xs:2.5,md:4}}}>
-   <Box><Typography variant="overline" color="text.secondary" sx={{letterSpacing:2,fontWeight:700}}>LEGATO SOUNDS & LIGHTS</Typography><Typography variant="h4">Inventory</Typography><Typography color="text.secondary" sx={{mt:.5}}>Equipment, reservations and event movements.</Typography></Box>
+   <Box><Typography variant="h4">Inventory</Typography><Typography color="text.secondary" sx={{mt:.5}}>Equipment, reservations and event movements.</Typography></Box>
    <Card sx={{p:2}}><Stack spacing={1.5}><Stack direction="row" sx={{alignItems:'center',justifyContent:'space-between',gap:1}}><Box><Typography sx={{fontWeight:700}}>{connection ? (connection.mode==='preview'?'Shared preview':'Live inventory'):liveOnly?'Live inventory':'Local demo'}</Typography><Typography variant="body2" color="text.secondary">{connection ? (connection.mode==='preview'?'Sample data shared by devices using the same session code.':'Connected to the live inventory API.'):liveOnly?'Connect to the shared Legato equipment database. No data is stored as a local demo.':'Sample records on this device only. Connect a shared preview to test two devices.'}</Typography></Box><Chip size="small" color={connection?'success':'default'} label={connection?'Connected':liveOnly?'Disconnected':'Local'}/></Stack><Stack direction="row" spacing={1} sx={{flexWrap:'wrap'}}>{connection?<><Button disabled={busy||!!pending} variant="outlined" onClick={disconnect}>Disconnect</Button><Button disabled={busy} onClick={()=>attempt(async()=>{accept(await requestInventory(connection));setNotice('Inventory refreshed.')})}>Refresh</Button>{connection.mode==='preview'&&<Button onClick={()=>navigator.clipboard.writeText(connection.session).then(()=>setNotice('Preview session code copied.')).catch(()=>setError('Unable to copy session code.'))}>Copy session code</Button>}</>:<Button variant="outlined" onClick={()=>{setError('');setConnectionOpen(true)}}>{liveOnly?'Connect live inventory':'Connect shared preview'}</Button>}</Stack>{pending&&<Alert severity="warning" action={<Button disabled={busy} onClick={retry}>Retry</Button>}>A request is awaiting delivery. Retry uses the same ID to prevent duplicate stock changes.</Alert>}</Stack></Card>
    {(!liveOnly||connection)&&<>
    <Box sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,minmax(0,1fr))',md:'repeat(4,minmax(0,1fr))'},gap:1.5}}>
     {[['Catalogue',state.items.length,FiBox],['Available units',active.reduce((n,i)=>n+stock(state,i),0),FiCheckCircle],['Needs attention',issues.length,FiClipboard],['Event outstanding',missing,FiTruck]].map(([name,value,Icon])=><Card key={String(name)} sx={{p:2}}><Box sx={{color:'primary.main',mb:.5}}>{typeof Icon==='function'&&<Icon size={19}/>}</Box><Typography color="text.secondary" variant="body2">{String(name)}</Typography><Typography variant="h5" sx={{fontWeight:750}}>{String(value)}</Typography></Card>)}
    </Box>
-   <Tabs value={tab} onChange={(_,v:string)=>{setTab(v);setError('');setNotice('')}} variant="scrollable" scrollButtons="auto" sx={{borderBottom:'1px solid #dde5ef'}}><Tab value="catalog" label="Equipment"/><Tab value="operations" label="Event operations"/><Tab value="history" label="Activity"/></Tabs>
+   <Tabs value={tab} onChange={(_,v:string)=>{setTab(v);setError('');setNotice('')}} variant="scrollable" scrollButtons="auto" sx={{borderBottom:'1px solid',borderColor:'divider'}}><Tab value="catalog" label="Equipment"/><Tab value="operations" label="Event operations"/><Tab value="history" label="Activity"/></Tabs>
    {error&&<Alert severity="error" onClose={()=>setError('')}>{error}</Alert>}{notice&&<Alert severity="success" onClose={()=>setNotice('')}>{notice}</Alert>}
    {tab==='catalog'&&<>
     <Stack direction={{xs:'column',sm:'row'}} spacing={1.2}><TextField fullWidth size="small" label="Search equipment" value={search} onChange={e=>setSearch(e.target.value)} slotProps={{input:{startAdornment:<FiSearch style={{marginRight:8}}/>}}}/><TextField select size="small" label="Category" value={category} onChange={e=>setCategory(e.target.value)} sx={{minWidth:150}}>{['All',...categories].map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField><TextField select size="small" label="Ownership" value={owned} onChange={e=>setOwned(e.target.value)} sx={{minWidth:140}}>{['All','owned','rented'].map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField><Button variant="contained" startIcon={<FiPlus/>} onClick={()=>{setDraft(freshItem());setAdd(true)}} sx={{whiteSpace:'nowrap'}}>Add equipment</Button></Stack>

@@ -5,14 +5,14 @@ import { memo } from 'react'
 
 const styles = {
   row: {
-    background: '#161b25',
+    background: 'var(--legato-soft, #161b25)',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '0.85rem 1rem',
     transition: 'background-color 160ms ease',
     '&:hover': {
-      background: '#1d2535',
+      background: 'var(--legato-soft, #1d2535)',
     },
   },
   content: {
@@ -20,14 +20,14 @@ const styles = {
     alignItems: 'center',
     gap: 1.1,
     minWidth: 0,
-    color: '#8a9ab5',
+    color: 'var(--legato-muted, #8a9ab5)',
   },
   label: {
     fontSize: 14,
     fontFamily: 'Montserrat',
     fontWeight: 650,
     lineHeight: 1.35,
-    color: '#c8d4e8',
+    color: 'var(--legato-text, #c8d4e8)',
   },
   action: {
     display: 'flex',

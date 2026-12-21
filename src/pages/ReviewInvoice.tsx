@@ -1345,7 +1345,8 @@ const ReviewInvoice = () => {
   return (
     <Box
       sx={{
-        background: DEFAULT_BACKGROUND_COLOR,
+        background: `var(--legato-page, ${DEFAULT_BACKGROUND_COLOR})`,
+        color: '#111827',
         minHeight: '100vh',
         padding: { xs: '1rem', md: '2rem' },
         '@media print': {
@@ -1357,7 +1358,7 @@ const ReviewInvoice = () => {
       <Box
         sx={{
           position: 'sticky',
-          top: 16,
+          top: 'calc(var(--legato-mobile-header-height, 0px) + 16px)',
           zIndex: 20,
           display: 'flex',
           flexWrap: 'wrap',
@@ -1496,7 +1497,7 @@ const ReviewInvoice = () => {
             maxWidth: `${A4_WIDTH_PX}px`,
             mx: 'auto',
             mb: 1.5,
-            color: '#667085',
+            color: 'var(--legato-muted, #667085)',
             fontSize: 13,
             textAlign: 'center',
           }}

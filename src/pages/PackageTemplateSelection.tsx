@@ -1,6 +1,5 @@
 import { Box, Button, Typography } from '@mui/material'
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router'
-import { FiArrowLeft } from 'react-icons/fi'
+import { useNavigate, useSearchParams } from 'react-router'
 import heroImage from '../assets/hero.png'
 import {
   CUSTOM_PACKAGE_ID,
@@ -12,7 +11,7 @@ import { useInvoiceBuilder } from '../context/useInvoiceBuilder'
 const styles = {
   root: {
     minHeight: '100vh',
-    background: '#080b12',
+    background: 'var(--legato-page, #080b12)',
     padding: '1rem',
   },
   shell: {
@@ -234,33 +233,12 @@ const PackageTemplateSelection = () => {
     <Box sx={styles.root}>
       <Box sx={styles.shell}>
         <Box sx={{ padding: '1rem 0 1.25rem' }}>
-          <Button
-            component={RouterLink}
-            to='/'
-            variant='text'
-            startIcon={<FiArrowLeft />}
-            sx={{
-              padding: 0,
-              minWidth: 0,
-              marginBottom: '1rem',
-              fontSize: 13,
-              fontWeight: 800,
-              color: '#8a9ab5',
-              textTransform: 'none',
-              '&:hover': {
-                background: 'transparent',
-                color: '#e8edf5',
-              },
-            }}
-          >
-            Business manager
-          </Button>
           <Typography
             sx={{
               fontSize: { xs: 30, sm: 36 },
               lineHeight: 1,
               fontWeight: 800,
-              color: '#e8edf5',
+              color: 'var(--legato-text, #e8edf5)',
             }}
           >
             {isAcknowledgementReceipt
@@ -274,7 +252,7 @@ const PackageTemplateSelection = () => {
                 fontSize: 14,
                 lineHeight: 1.4,
                 fontWeight: 700,
-                color: '#8a9ab5',
+                color: 'var(--legato-muted, #8a9ab5)',
                 marginTop: '0.65rem',
                 display: 'inline-flex',
                 cursor: 'pointer',
@@ -296,17 +274,17 @@ const PackageTemplateSelection = () => {
                     minHeight: 112,
                     justifyContent: 'flex-start',
                     padding: '1.25rem',
-                    borderColor: '#263244',
-                    background: '#111827',
-                    color: '#e8edf5',
+                    borderColor: 'var(--legato-border, #263244)',
+                    background: 'var(--legato-panel, #111827)',
+                    color: 'var(--legato-text, #e8edf5)',
                     borderRadius: '8px',
                     fontSize: 17,
                     fontWeight: 800,
                     textAlign: 'left',
                     textTransform: 'none',
                     '&:hover': {
-                      borderColor: '#2dd4bf',
-                      background: '#151e2d',
+                      borderColor: 'var(--legato-accent, #2dd4bf)',
+                      background: 'var(--legato-soft, #151e2d)',
                     },
                   }}
                 >

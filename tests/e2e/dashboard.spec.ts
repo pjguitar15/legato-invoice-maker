@@ -73,19 +73,34 @@ async function openDashboard(page: Page) {
 
 test('responsive dashboard, business insights, theme and document navigation', async ({ page, isMobile }, testInfo) => {
   await openDashboard(page)
-  const tools = page.getByRole('navigation', { name: 'Business tools' })
+  const openNavigation = async () => {
+    if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+  }
+  const closeNavigation = async () => {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Close navigation' }).click()
+      await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
+    }
+  }
+  await openNavigation()
+  const tools = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(tools.getByRole('link', { name: 'Open invoice maker' })).toHaveText('Invoice')
   await expect(tools.getByRole('link', { name: 'Open acknowledgement receipt maker' })).toHaveText('Receipt')
   await expect(tools.getByRole('link', { name: 'Open inventory' })).toBeVisible()
+  await expect(tools.getByRole('link', { name: 'Events', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Log out' })).toHaveText('')
   if (!isMobile) {
-    const header = page.locator('header')
     const positions = await Promise.all([
       tools.getByRole('link', { name: 'Open invoice maker' }).boundingBox(),
       tools.getByRole('link', { name: 'Open acknowledgement receipt maker' }).boundingBox(),
-      header.getByRole('button', { name: 'Log out' }).boundingBox(),
     ])
-    expect(Math.max(...positions.map(p => p!.y)) - Math.min(...positions.map(p => p!.y))).toBeLessThan(5)
+    expect(Math.abs(positions[0]!.x - positions[1]!.x)).toBeLessThan(5)
+    expect(positions[1]!.y).toBeGreaterThan(positions[0]!.y)
+  } else {
+    await page.screenshot({ path: testInfo.outputPath('mobile-drawer.png') })
   }
+  await closeNavigation()
   await expect(page.getByRole('button', { name: 'More insights' })).toBeVisible()
   await page.getByRole('button', { name: 'More insights' }).click()
   await expect(page.getByText('Strongest confirmed month', { exact: true })).toBeVisible()
@@ -112,14 +127,41 @@ test('responsive dashboard, business insights, theme and document navigation', a
     await table.evaluate(el => { el.parentElement!.scrollLeft = 0 })
   }
   await page.screenshot({ path: testInfo.outputPath('dashboard-dark.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Switch to light mode' }).click()
-  await expect(page.getByRole('button', { name: 'Switch to dark mode' })).toBeVisible()
+  await openNavigation()
+  const toggle = page.getByRole('switch', { name: 'Dark mode' })
+  await expect(toggle).toBeChecked()
+  await toggle.uncheck()
+  await expect(page.locator('[data-color-mode]')).toHaveAttribute('data-color-mode', 'light')
+  await closeNavigation()
   await page.screenshot({ path: testInfo.outputPath('dashboard-light.png'), fullPage: true })
+  await openNavigation()
   await tools.getByRole('link', { name: 'Open invoice maker' }).click()
   await expect(page).toHaveURL(/\/invoice-templates$/)
-  await page.goBack()
+  await expect(page.locator('[data-color-mode]')).toHaveAttribute('data-color-mode', 'light')
+  await page.reload()
+  await openNavigation()
+  await expect(toggle).not.toBeChecked()
+  await expect(tools.getByRole('link', { name: 'Open invoice maker' })).toHaveAttribute('aria-current', 'page')
   await tools.getByRole('link', { name: 'Open acknowledgement receipt maker' }).click()
   await expect(page).toHaveURL(/documentType=acknowledgement-receipt/)
+  await expect(page.getByText('Select a receipt type')).toBeVisible()
+  await openNavigation()
+  await expect(tools.getByRole('link', { name: 'Open acknowledgement receipt maker' })).toHaveAttribute('aria-current', 'page')
+  await closeNavigation()
+  await page.getByRole('button', { name: 'Sounds and Lights', exact: true }).click()
+  await expect(page).toHaveURL(/\/package\/.*documentType=acknowledgement-receipt/)
+  await expect(page.locator('[data-color-mode]')).toHaveAttribute('data-color-mode', 'light')
+  await openNavigation()
+  await expect(tools.getByRole('link', { name: 'Open acknowledgement receipt maker' })).toHaveAttribute('aria-current', 'page')
+  await tools.getByRole('link', { name: 'Open inventory' }).click()
+  await expect(page).toHaveURL(/\/inventory$/)
+  await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
+  await openNavigation()
+  await expect(tools.getByRole('link', { name: 'Open inventory' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
+
 })
 
 test('search, filters, event editor and dashboard views remain operational', async ({ page, isMobile }) => {
@@ -158,12 +200,22 @@ test('search, filters, event editor and dashboard views remain operational', asy
   await expect(page.getByText('New test booking', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo delete' }).click()
   await expect(page.getByText('New test booking', { exact: true })).toBeVisible()
-  const views = page.getByRole('navigation', { name: 'Dashboard views' })
+  const views = page.getByRole('navigation', { name: 'Main navigation' })
   for (const name of ['Calendar', 'Analytics', 'Clients', 'Venues', 'Events']) {
-    const button = views.getByRole('button', { name, exact: true })
-    await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
+    const link = views.getByRole('link', { name, exact: true })
+    await link.click()
+    await expect(page).toHaveURL(name === 'Events' ? /\/$/ : new RegExp('view=' + name.toLowerCase()))
+    if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    if (isMobile) await page.getByRole('button', { name: 'Close navigation' }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   }
+  await page.goBack()
+  await expect(page).toHaveURL(/view=venues/)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Venues', exact: true })).toBeVisible()
+  await page.goForward()
+  await expect(page).toHaveURL(/\/$/)
   await expect(page.getByText('Updated wedding reception', { exact: true })).toBeVisible()
 })

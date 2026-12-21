@@ -43,10 +43,11 @@ test('login preserves the requested inventory deep link',async({page})=>{
   await expect(page.getByRole('tab',{name:'Event operations'})).toBeVisible()
 })
 
-test('dashboard offers a visible Inventory entry',async({page})=>{
+test('dashboard offers a visible Inventory entry',async({page,isMobile})=>{
   await page.addInitScript(()=>localStorage.setItem('legato-auth','true'))
   await page.route('**/api/**',route=>route.abort())
   await page.goto('/')
+  if(isMobile) await page.getByRole('button',{name:'Open navigation'}).click()
   const entry=page.getByRole('link',{name:'Open inventory'})
   await expect(entry).toBeVisible()
   await expect(entry).toContainText('Inventory')

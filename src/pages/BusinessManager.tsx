@@ -33,9 +33,9 @@ import {
   Typography,
 } from '@mui/material'
 import { alpha, createTheme, ThemeProvider } from '@mui/material/styles'
-import { Link as RouterLink, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { getDashboardView, useBusinessAppearance, type ColorMode } from '../components/businessNavigation'
 import {
-  FiBarChart2,
   FiCalendar,
   FiCheckCircle,
   FiCheckSquare,
@@ -44,17 +44,12 @@ import {
   FiChevronRight,
   FiChevronUp,
   FiCopy,
-  FiLogOut,
-  FiMapPin,
   FiUsers,
   FiEdit3,
   FiDollarSign,
   FiFilter,
-  FiFileText,
-  FiMoon,
   FiPlus,
   FiSearch,
-  FiSun,
   FiTrash2,
   FiX,
 } from 'react-icons/fi'
@@ -124,9 +119,7 @@ type EventFormValues = Omit<EventRecord, 'id' | 'createdAt' | 'agreedAmount' | '
 
 type EventApiRecord = Partial<EventRecord> & { created_at?: string }
 
-type ViewMode = 'events' | 'calendar' | 'analytics' | 'clients' | 'venues'
 type AnalyticsTab = 'overview' | 'earnings' | 'expenses' | 'clients' | 'packages' | 'crew'
-type ColorMode = 'light' | 'dark'
 type SortField = 'eventDate' | 'name' | 'clientName' | 'agreedAmount' | 'status'
 type SortDirection = 'asc' | 'desc'
 type SavedView = 'all' | 'upcoming' | 'unpaid' | 'needsData' | 'completed'
@@ -2257,7 +2250,7 @@ const BusinessManager = () => {
   const eventsTableRef = useDragScroll<HTMLDivElement>()
   const loadingMoreEventsRef = useRef(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const [viewMode, setViewMode] = useState<ViewMode>('events')
+  const viewMode = getDashboardView(useLocation().search)
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>('overview')
   const [crewPayroll, setCrewPayroll] = useState<{ crews: CrewPayrollSummary[]; records: CrewPayrollRecord[] }>({ crews: [], records: [] })
   const [crewPayrollLoading, setCrewPayrollLoading] = useState(false)
@@ -2306,7 +2299,7 @@ const BusinessManager = () => {
   const [incomeBreakdownLoading, setIncomeBreakdownLoading] = useState(false)
   const [incomeBreakdownError, setIncomeBreakdownError] = useState('')
   const [summaryExpanded, setSummaryExpanded] = useState(false)
-  const [colorMode, setColorMode] = useState<ColorMode>('dark')
+  const colorMode = useBusinessAppearance()
   const navigate = useNavigate()
   const theme = managerThemes[colorMode]
   const muiTheme = useMemo(() => buildMuiTheme(colorMode), [colorMode])
@@ -2322,7 +2315,7 @@ const BusinessManager = () => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLocaleLowerCase() !== 'f') return
 
       event.preventDefault()
-      setViewMode('events')
+      navigate('/')
       window.setTimeout(() => {
         searchInputRef.current?.focus()
         searchInputRef.current?.select()
@@ -2331,7 +2324,7 @@ const BusinessManager = () => {
 
     window.addEventListener('keydown', focusEventSearch)
     return () => window.removeEventListener('keydown', focusEventSearch)
-  }, [])
+  }, [navigate])
 
   const eventListParams = useMemo<EventListParams>(
     () => ({
@@ -2906,11 +2899,6 @@ const topLocations = useMemo(() => {
     }
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('legato-auth')
-    navigate('/login')
-  }
-
   const handleMarkDone = async (event: EventRecord) => {
     setMarkingDoneId(event.id)
     setEventsError('')
@@ -3096,79 +3084,6 @@ const topLocations = useMemo(() => {
       }}
       >
       <Box sx={{ maxWidth: 1680, width: '100%', minWidth: 0, margin: '0 auto', padding: { xs: 1.5, sm: 2.5, lg: 3 } }}>
-        <Box
-          component='header'
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr auto', md: 'auto 1fr auto' },
-            alignItems: 'center',
-            gap: { xs: 1.25, md: 2 },
-            mb: { xs: 2, md: 3 },
-            px: { xs: 1.5, md: 2.25 },
-            py: { xs: 1.25, md: 1.5 },
-            border: '1px solid var(--border)',
-            borderRadius: '14px',
-            bgcolor: 'var(--panel)',
-          }}
-        >
-          <Box component='img'
-            src='/legato-logo.png'
-            alt='Legato Sounds and Lights logo'
-            sx={{
-              width: { xs: 116, md: 148 },
-              height: { xs: 32, md: 40 },
-              objectFit: 'contain',
-              filter: colorMode === 'light' ? 'invert(1)' : 'none',
-            }}
-          />
-          <Box
-            component='nav'
-            aria-label='Business tools'
-            sx={{
-              gridColumn: { xs: '1 / -1', md: '2' },
-              gridRow: { xs: 2, md: 1 },
-              display: { xs: 'grid', md: 'flex' },
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              justifyContent: 'flex-end',
-              gap: 0.75,
-              '& .MuiButton-root': {
-                minHeight: 42,
-                minWidth: 0,
-                px: { xs: 0.75, sm: 1.5 },
-                color: 'var(--text)',
-                borderColor: 'var(--border)',
-                whiteSpace: 'nowrap',
-                fontSize: { xs: 12.5, sm: 14 },
-                '&:hover': { borderColor: 'var(--accent)', bgcolor: 'var(--panelSoft)' },
-              },
-              '& .MuiButton-startIcon': { mr: 0.75, ml: 0 },
-            }}
-          >
-            <Button component={RouterLink} to='/inventory' variant='outlined' startIcon={<FiCheckSquare />} aria-label='Open inventory'>Inventory</Button>
-            <Button component={RouterLink} to='/invoice-templates' variant='outlined' startIcon={<FiFileText />} aria-label='Open invoice maker'>Invoice</Button>
-            <Button component={RouterLink} to='/invoice-templates?documentType=acknowledgement-receipt' variant='outlined' startIcon={<FiCheckCircle />} aria-label='Open acknowledgement receipt maker'>Receipt</Button>
-          </Box>
-          <Stack direction='row' spacing={0.75} sx={{
-            gridColumn: { xs: 2, md: 3 },
-            gridRow: 1,
-            alignItems: 'center',
-            '& .MuiButton-root': { minWidth: 42, minHeight: 42, px: { xs: 1, md: 1.5 }, whiteSpace: 'nowrap', color: 'var(--muted)', borderColor: 'var(--border)' },
-            '& .MuiButton-startIcon': { m: { xs: 0, md: '0 6px 0 0' } },
-          }}>
-            <Button
-              aria-label={colorMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              variant='outlined'
-              startIcon={colorMode === 'light' ? <FiMoon /> : <FiSun />}
-              onClick={() => setColorMode((current) => current === 'light' ? 'dark' : 'light')}
-            >
-              <Box component='span' sx={{ display: { xs: 'none', md: 'inline' } }}>{colorMode === 'light' ? 'Dark' : 'Light'}</Box>
-            </Button>
-            <Button aria-label='Log out' variant='outlined' startIcon={<FiLogOut />} onClick={handleLogout}>
-              <Box component='span' sx={{ display: { xs: 'none', md: 'inline' } }}>Logout</Box>
-            </Button>
-          </Stack>
-        </Box>
-
         {lastDeletedEventId && (
           <Box role='status' sx={{ mb: 2, color: theme.text }}>
             Event deleted. Its details and expenses are preserved.
@@ -3187,6 +3102,7 @@ const topLocations = useMemo(() => {
           </Card>
         ) : null}
 
+        {viewMode === 'events' && (
         <Box sx={{ marginBottom: 2 }}>
           <Box
             sx={{
@@ -3320,6 +3236,7 @@ const topLocations = useMemo(() => {
           </Box>
         </Box>
 
+        )}
         <Box
           component={Card}
           sx={{
@@ -3334,50 +3251,11 @@ const topLocations = useMemo(() => {
             minWidth: 0,
           }}
         >
-          <Box component='nav' aria-label='Dashboard views' sx={{ display: { xs: 'grid', md: 'flex' }, gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', flex: '1 1 auto', minWidth: 0, width: { xs: '100%', md: 'auto' }, gap: { xs: 0.25, md: 0.5 } }}>
-          {[
-            ['events', FiFileText, 'Events'],
-            ['calendar', FiCalendar, 'Calendar'],
-            ['analytics', FiBarChart2, 'Analytics'],
-            ['clients', FiUsers, 'Clients'],
-            ['venues', FiMapPin, 'Venues'],
-          ].map(([value, Icon, label]) => (
-            <Button
-              key={value as string}
-              variant={viewMode === value ? 'contained' : 'text'}
-              onClick={() => {
-                const nextView = value as ViewMode
-                if (nextView === 'calendar') {
-                  setSelectedMonth(getCurrentMonthKey())
-                }
-                setViewMode(nextView)
-              }}
-              startIcon={<Icon />}
-              aria-pressed={viewMode === value}
-              sx={{
-                flex: '0 0 auto',
-                flexDirection: { xs: 'column', md: 'row' },
-                gap: { xs: 0.25, md: 0 },
-                minWidth: 0,
-                px: { xs: 0.25, md: 1.5 },
-                minHeight: { xs: 52, md: 38 },
-                fontSize: { xs: 11.5, md: 14 },
-                '& .MuiButton-startIcon': { m: { xs: 0, md: '0 8px 0 -4px' } },
-                whiteSpace: 'nowrap',
-                borderRadius: '8px',
-                color: viewMode === value ? 'var(--accent3)' : 'text.secondary',
-                background: viewMode === value ? 'color-mix(in srgb, var(--accent3) 14%, var(--panel))' : 'transparent',
-                fontWeight: 650,
-                '&:hover': {
-                  background: viewMode === value ? 'color-mix(in srgb, var(--accent3) 22%, var(--panel))' : 'action.hover',
-                },
-              }}
-            >
-              {label as string}
-            </Button>
-          ))}
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', width: { xs: '100%', md: 'auto' }, gap: 0.75, justifyContent: 'space-between', flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
+          <Typography component='h2' sx={{ fontSize: { xs: 18, md: 21 }, fontWeight: 700, flex: 1, minWidth: 0, px: 0.5 }}>
+            {{ events: 'Events', calendar: 'Calendar', analytics: 'Analytics', clients: 'Clients', venues: 'Venues' }[viewMode]}
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
           <Button
             onClick={(event) => setPropertiesAnchor(event.currentTarget)}
             sx={{
@@ -3431,6 +3309,7 @@ const topLocations = useMemo(() => {
           >
             Add event
           </Button>
+          </Box>
           </Box>
         </Box>
         <Menu
@@ -3554,7 +3433,7 @@ const topLocations = useMemo(() => {
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(7, minmax(0, 1fr))' },
+                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(auto-fit, minmax(115px, 1fr))' },
                 gap: 1,
                 padding: { xs: 1.5, md: 2 },
                 borderBottom: '1px solid var(--borderSoft)',

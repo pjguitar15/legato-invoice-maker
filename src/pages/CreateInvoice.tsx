@@ -152,9 +152,9 @@ const CreateInvoice = () => {
   return (
     <Box
       sx={{
-        background: '#080b12',
+        background: 'var(--legato-page, #080b12)',
         minHeight: '100vh',
-        color: '#e8edf5',
+        color: 'var(--legato-text, #e8edf5)',
       }}
     >
       <Box
@@ -182,10 +182,10 @@ const CreateInvoice = () => {
               fontSize: 13,
               fontWeight: 700,
               textTransform: 'none',
-              color: '#8a9ab5',
+              color: 'var(--legato-muted, #8a9ab5)',
               '&:hover': {
                 background: 'transparent',
-                color: '#e8edf5',
+                color: 'var(--legato-text, #e8edf5)',
               },
             }}
           >
@@ -193,9 +193,9 @@ const CreateInvoice = () => {
           </Button>
           <Box
             sx={{
-              border: '1px solid #253147',
+              border: '1px solid var(--legato-border, #253147)',
               borderRadius: '12px',
-              background: '#111827',
+              background: 'var(--legato-panel, #111827)',
               padding: { xs: '1.25rem', sm: '1.5rem 1.75rem' },
               boxShadow: '0 14px 40px rgba(0,0,0,0.18)',
             }}
@@ -206,7 +206,7 @@ const CreateInvoice = () => {
                 fontWeight: 800,
                 letterSpacing: '0.1em',
                 textTransform: 'uppercase',
-                color: '#93a4bf',
+                color: 'var(--legato-muted, #93a4bf)',
               }}
             >
               {isAcknowledgementReceipt ? 'Acknowledgement Receipt' : 'Package Template'}
@@ -217,7 +217,7 @@ const CreateInvoice = () => {
                 fontSize: { xs: 27, sm: 32 },
                 lineHeight: 1.08,
                 fontWeight: 800,
-                color: '#e8edf5',
+                color: 'var(--legato-text, #e8edf5)',
                 marginTop: '0.55rem',
                 letterSpacing: 0,
               }}
@@ -231,7 +231,7 @@ const CreateInvoice = () => {
                 maxWidth: 620,
                 fontSize: 14.5,
                 lineHeight: 1.65,
-                color: '#aab7ca',
+                color: 'var(--legato-muted, #aab7ca)',
                 marginTop: '0.75rem',
               }}
             >
@@ -247,9 +247,9 @@ const CreateInvoice = () => {
                 gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
                 gap: '1px',
                 overflow: 'hidden',
-                border: '1px solid #263244',
+                border: '1px solid var(--legato-border, #263244)',
                 borderRadius: '8px',
-                background: '#263244',
+                background: 'var(--legato-border, #263244)',
                 marginTop: '1.1rem',
               }}
             >
@@ -261,7 +261,7 @@ const CreateInvoice = () => {
                 <Box
                   key={label}
                   sx={{
-                    background: '#111620',
+                    background: 'var(--legato-panel, #111620)',
                     padding: '0.75rem 0.85rem',
                     minWidth: 0,
                   }}
@@ -270,7 +270,7 @@ const CreateInvoice = () => {
                     sx={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: '#8a9ab5',
+                      color: 'var(--legato-muted, #8a9ab5)',
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
                     }}
@@ -282,7 +282,7 @@ const CreateInvoice = () => {
                     sx={{
                       fontSize: 14,
                       fontWeight: 700,
-                      color: '#e8edf5',
+                      color: 'var(--legato-text, #e8edf5)',
                       marginTop: '0.25rem',
                     }}
                   >
@@ -302,20 +302,20 @@ const CreateInvoice = () => {
               gap: 1.5,
               marginTop: { xs: 1.5, sm: 2 },
               padding: { xs: '1.25rem', sm: '1.5rem' },
-              border: '1px solid #253147',
+              border: '1px solid var(--legato-border, #253147)',
               borderRadius: '12px',
-              background: '#111827',
+              background: 'var(--legato-panel, #111827)',
               boxShadow: '0 14px 40px rgba(0,0,0,0.16)',
               '& .MuiOutlinedInput-root': {
                 minHeight: 54,
-                background: '#0d1420',
-                color: '#e8edf5',
+                background: 'var(--legato-field, #0d1420)',
+                color: 'var(--legato-text, #e8edf5)',
                 borderRadius: '9px',
                 '& fieldset': {
-                  borderColor: '#344158',
+                  borderColor: 'var(--legato-border, #344158)',
                 },
                 '&:hover fieldset': {
-                  borderColor: '#71819b',
+                  borderColor: 'var(--legato-muted, #71819b)',
                 },
                 '&.Mui-focused fieldset': {
                   borderColor: '#2dd4bf',
@@ -323,13 +323,13 @@ const CreateInvoice = () => {
                 },
               },
               '& .MuiInputLabel-root': {
-                color: '#aab7ca',
+                color: 'var(--legato-muted, #aab7ca)',
                 '&.Mui-focused': {
                   color: '#2dd4bf',
                 },
               },
               '& .MuiInputAdornment-root': {
-                color: '#93a4bf',
+                color: 'var(--legato-muted, #93a4bf)',
               },
               '& .MuiFormHelperText-root': {
                 marginLeft: 0,
@@ -384,10 +384,10 @@ const CreateInvoice = () => {
             padding: { xs: '0.85rem 1rem', sm: '1rem 0 0' },
             gap: '0.75rem',
             background: {
-              xs: 'rgba(8, 11, 18, 0.94)',
-              sm: 'linear-gradient(rgba(8, 11, 18, 0.92), #080b12)',
+              xs: 'var(--legato-page, #080b12)',
+              sm: 'var(--legato-page, #080b12)',
             },
-            borderTop: { xs: '1px solid #263244', sm: 'none' },
+            borderTop: { xs: '1px solid var(--legato-border, #263244)', sm: 'none' },
             backdropFilter: { xs: 'blur(10px)', sm: 'none' },
           }}
         >
@@ -397,15 +397,15 @@ const CreateInvoice = () => {
             variant='outlined'
             fullWidth
             sx={{
-              borderColor: '#263244',
-              color: '#c8d4e8',
+              borderColor: 'var(--legato-border, #263244)',
+              color: 'var(--legato-text, #c8d4e8)',
               fontWeight: 800,
               textTransform: 'none',
               borderRadius: '9px',
               minHeight: 50,
               '&:hover': {
-                borderColor: '#71819b',
-                background: '#111827',
+                borderColor: 'var(--legato-muted, #71819b)',
+                background: 'var(--legato-panel, #111827)',
               },
             }}
           >

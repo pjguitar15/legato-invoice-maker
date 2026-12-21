@@ -7,17 +7,20 @@ import ReviewInvoice from './pages/ReviewInvoice'
 import Inventory from './pages/Inventory'
 import Login from './pages/Login'
 import ProtectedRoute from './components/ProtectedRoute'
+import BusinessShell from './components/BusinessShell'
 
 function App() {
   return (
     <>
       <Routes>
         <Route path='/login' element={<Login />} />
-        <Route path='/' element={<ProtectedRoute><BusinessManager /></ProtectedRoute>} />
-        <Route path='/inventory' element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
-        <Route path='/invoice-templates' element={<ProtectedRoute><PackageTemplateSelection /></ProtectedRoute>} />
-        <Route path='/package/:packageId' element={<ProtectedRoute><CreateInvoice /></ProtectedRoute>} />
-        <Route path='/package/:packageId/review' element={<ProtectedRoute><ReviewInvoice /></ProtectedRoute>} />
+        <Route element={<ProtectedRoute><BusinessShell /></ProtectedRoute>}>
+          <Route path='/' element={<BusinessManager />} />
+          <Route path='/inventory' element={<Inventory />} />
+          <Route path='/invoice-templates' element={<PackageTemplateSelection />} />
+          <Route path='/package/:packageId' element={<CreateInvoice />} />
+          <Route path='/package/:packageId/review' element={<ReviewInvoice />} />
+        </Route>
         <Route path='*' element={<Navigate to='/' replace />} />
       </Routes>
     </>
