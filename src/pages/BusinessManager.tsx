@@ -3095,10 +3095,10 @@ const topLocations = useMemo(() => {
           component={Card}
           sx={{
             display: 'flex',
-            flexDirection: { xs: 'row', sm: 'column', md: 'row' },
+            flexDirection: { xs: 'column', sm: 'column', md: 'row' },
             justifyContent: 'space-between',
             gap: { xs: 0.75, sm: '1rem' },
-            alignItems: { xs: 'center', sm: 'stretch', md: 'flex-end' },
+            alignItems: { xs: 'stretch', sm: 'stretch', md: 'flex-end' },
             marginBottom: { xs: 1.5, md: 2.5 },
             borderRadius: '8px',
             background: 'var(--panel)',
@@ -3131,7 +3131,8 @@ const topLocations = useMemo(() => {
             direction='row'
             spacing={1}
             sx={{
-              width: { xs: 'auto', sm: '100%', md: 'auto' },
+              width: { xs: '100%', sm: '100%', md: 'auto' },
+              flexWrap: 'wrap',
               '& .mobile-header-action': {
                 minWidth: { xs: 0, sm: 64 },
                 width: { xs: 36, sm: 'auto' },
@@ -3169,6 +3170,7 @@ const topLocations = useMemo(() => {
                 {colorMode === 'light' ? 'Dark' : 'Light'}
               </Box>
             </Button>
+            <Button component={RouterLink} to='/inventory' variant='outlined' size='small' startIcon={<FiCheckSquare />} aria-label='Open inventory' sx={{ textTransform: 'none', flexShrink: 0, minHeight: 36, px: 1.5 }}>Inventory</Button>
             <Button
               className='mobile-header-action'
               aria-label='Open invoice maker'

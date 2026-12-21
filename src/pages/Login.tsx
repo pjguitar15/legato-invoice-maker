@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 const AUTH_KEY = 'legato-auth'
 
@@ -8,6 +8,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const location = useLocation()
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -16,7 +17,9 @@ export default function Login() {
 
     if (username === validUser && password === validPass) {
       localStorage.setItem(AUTH_KEY, 'true')
-      navigate('/')
+      const target = location.state?.returnTo
+      const returnTo = typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\') && !target.startsWith('/login') ? target : '/'
+      navigate(returnTo, { replace: true })
     } else {
       setError('Invalid username or password.')
     }

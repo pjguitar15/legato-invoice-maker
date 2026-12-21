@@ -25,3 +25,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright reports and local browser test artifacts
+/playwright-report/
+/test-results/
+/playwright/.cache/

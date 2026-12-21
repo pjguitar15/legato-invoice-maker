@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/inventory-api",
+      "destination": "/api/inventory-proxy"
+    },
+    {
+      "source": "/inventory-api/commands",
+      "destination": "/api/inventory-proxy"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://legato-business-tools-backend.vercel.app/api/:path*"
     },
