@@ -291,7 +291,7 @@ const savedViews: Array<{ key: SavedView; label: string }> = [
 
 const managerThemes = {
   light: {
-    page: '#f6f7f9',
+    page: '#f5f7fa',
     pageGlow:
       'linear-gradient(180deg, rgba(15, 23, 42, 0.035), transparent 260px)',
     panel: '#ffffff',
@@ -309,28 +309,28 @@ const managerThemes = {
     accent2: '#f59e0b',
     accent3: '#4f46e5',
     field: '#ffffff',
-    shadow: '0 12px 32px rgba(15, 23, 42, 0.07)',
+    shadow: '0 2px 8px rgba(15, 23, 42, 0.045)',
   },
   dark: {
-    page: '#080b12',
+    page: '#0b111b',
     pageGlow:
       'linear-gradient(180deg, rgba(45, 212, 191, 0.08), transparent 280px)',
-    panel: '#111827',
-    panelSoft: '#0d1420',
-    elevated: '#151e2d',
+    panel: '#121c2a',
+    panelSoft: '#101925',
+    elevated: '#192536',
     text: '#f8fafc',
-    muted: '#aab6c8',
-    faint: '#748094',
-    border: '#263244',
-    borderSoft: '#1d2736',
+    muted: '#b4c2d3',
+    faint: '#91a2b7',
+    border: '#2b3a4b',
+    borderSoft: '#243040',
     primary: '#2dd4bf',
     primaryHover: '#5eead4',
-    primaryText: '#ffffff',
+    primaryText: '#072b2a',
     accent: '#2dd4bf',
     accent2: '#fbbf24',
     accent3: '#818cf8',
-    field: '#0d1420',
-    shadow: '0 18px 52px rgba(0, 0, 0, 0.34)',
+    field: '#0e1723',
+    shadow: '0 3px 12px rgba(0, 0, 0, 0.12)',
   },
 } as const
 
@@ -380,11 +380,14 @@ const buildMuiTheme = (mode: ColorMode) => {
       },
     },
     shape: {
-      borderRadius: 6,
+      borderRadius: 10,
     },
     typography: {
       fontFamily:
-        '"Segoe UI Variable", "Aptos", "Inter", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+      fontSize: 14,
+      body1: { lineHeight: 1.5 },
+      body2: { lineHeight: 1.5 },
       h1: {
         fontWeight: 720,
         letterSpacing: 0,
@@ -395,22 +398,23 @@ const buildMuiTheme = (mode: ColorMode) => {
       },
       button: {
         textTransform: 'none',
-        fontWeight: 620,
+        fontWeight: 600,
       },
     },
     components: {
       MuiButton: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 9,
             boxShadow: 'none',
+            '&:focus-visible': { outline: `2px solid ${tokens.accent3}`, outlineOffset: 2 },
           },
         },
       },
       MuiCard: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 12,
             border: `1px solid ${tokens.border}`,
             boxShadow: tokens.shadow,
           },
@@ -458,15 +462,17 @@ const buildMuiTheme = (mode: ColorMode) => {
         styleOverrides: {
           root: {
             borderColor: tokens.borderSoft,
-            padding: '12px 14px',
+            padding: '13px 14px',
+            fontSize: 13,
+            fontVariantNumeric: 'tabular-nums',
           },
           head: {
             backgroundColor: tokens.panelSoft,
             color: tokens.muted,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 650,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
+            letterSpacing: '0.01em',
+            textTransform: 'none',
             padding: '13px 14px',
           },
         },
@@ -1138,9 +1144,9 @@ const DashboardMetric = ({
     }}
     sx={{
       position: 'relative',
-      borderRadius: '8px',
+      borderRadius: '12px',
       background: 'var(--panel)',
-      minWidth: compact ? 150 : { xs: 'min(78vw, 280px)', sm: 0 },
+      minWidth: 0,
       scrollSnapAlign: { xs: 'start', sm: 'none' },
       overflow: 'hidden',
       cursor: onClick ? 'pointer' : 'default',
@@ -1160,24 +1166,24 @@ const DashboardMetric = ({
       '&::before': {
         content: '""',
         position: 'absolute',
-        inset: '0 auto 0 0',
-        width: 5,
+        inset: '0 0 auto 0',
+        height: 3,
         background: accent,
       },
     }}
   >
     <CardContent
       sx={{
-        padding: compact ? '0.85rem 1rem' : { xs: 1.75, md: 2.5 },
-        '&:last-child': { paddingBottom: compact ? '0.85rem' : { xs: 1.75, md: 2.5 } },
+        padding: { xs: 1.5, sm: 2 },
+        '&:last-child': { paddingBottom: { xs: 1.5, sm: 2 } },
       }}
     >
       <Typography
         sx={{
-          fontSize: 11,
-          fontWeight: 650,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
+          fontSize: 12,
+          fontWeight: 600,
+          lineHeight: 1.35,
+          minHeight: { xs: 32, sm: 'auto' },
           color: 'text.secondary',
         }}
       >
@@ -1186,11 +1192,13 @@ const DashboardMetric = ({
       <Typography
         component='div'
         sx={{
-          fontSize: compact ? 17 : { xs: 22, md: 30 },
-          lineHeight: 1.1,
+          fontSize: { xs: 18, sm: 23, lg: 26 },
+          lineHeight: 1.22,
+          fontVariantNumeric: 'tabular-nums',
+          overflowWrap: 'anywhere',
           fontWeight: 700,
           color: 'text.primary',
-          marginTop: compact ? '0.3rem' : '0.5rem',
+          marginTop: '0.55rem',
         }}
       >
         {value}
@@ -3006,9 +3014,6 @@ const topLocations = useMemo(() => {
   const completedIncomeLabel = completedIncomeYear === getCurrentYear()
     ? `Completed income this year (${completedIncomeYear})`
     : `Completed income in ${completedIncomeYear}`
-  const totalExpensesLabel = completedIncomeYear === getCurrentYear()
-    ? `Total expenses this year (${completedIncomeYear})`
-    : `Total expenses in ${completedIncomeYear}`
   const currentMonthCompletedEvents = currentMonthIncomeEvents
   const currentMonthGross = getGross(currentMonthCompletedEvents)
   const currentMonthExpenses = getExpenses(currentMonthCompletedEvents)
@@ -3090,157 +3095,76 @@ const topLocations = useMemo(() => {
         },
       }}
       >
-      <Box sx={{ maxWidth: 1440, margin: '0 auto', padding: { xs: 2, md: 3, lg: 4 } }}>
+      <Box sx={{ maxWidth: 1680, width: '100%', minWidth: 0, margin: '0 auto', padding: { xs: 1.5, sm: 2.5, lg: 3 } }}>
         <Box
-          component={Card}
+          component='header'
           sx={{
-            display: 'flex',
-            flexDirection: { xs: 'column', sm: 'column', md: 'row' },
-            justifyContent: 'space-between',
-            gap: { xs: 0.75, sm: '1rem' },
-            alignItems: { xs: 'stretch', sm: 'stretch', md: 'flex-end' },
-            marginBottom: { xs: 1.5, md: 2.5 },
-            borderRadius: '8px',
-            background: 'var(--panel)',
-            borderLeft: '4px solid var(--accent)',
-            padding: { xs: 1, sm: 2.5, md: 3.25 },
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr auto', md: 'auto 1fr auto' },
+            alignItems: 'center',
+            gap: { xs: 1.25, md: 2 },
+            mb: { xs: 2, md: 3 },
+            px: { xs: 1.5, md: 2.25 },
+            py: { xs: 1.25, md: 1.5 },
+            border: '1px solid var(--border)',
+            borderRadius: '14px',
+            bgcolor: 'var(--panel)',
           }}
         >
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: { xs: 0.65, sm: 0.85 } }}>
-            <Box
-              component='img'
-              src='/legato-logo.png'
-              alt='Legato Sounds and Lights logo'
-              sx={{
-                width: { xs: 58, sm: 148 },
-                height: { xs: 28, sm: 44 },
-                flex: '0 0 auto',
-                objectFit: 'contain',
-                filter: colorMode === 'light' ? 'invert(1)' : 'none',
-                transition: 'filter 180ms ease',
-              }}
-            />
-            <Box>
-              <Typography sx={{ display: { xs: 'none', sm: 'block' }, color: 'var(--muted)', marginTop: '0.55rem', maxWidth: 620 }}>
-                Manage your bookings, payments, packages, and event schedule—all in one place.
-              </Typography>
-            </Box>
-          </Box>
-
-          <Stack
-            direction='row'
-            spacing={1}
+          <Box component='img'
+            src='/legato-logo.png'
+            alt='Legato Sounds and Lights logo'
             sx={{
-              width: { xs: '100%', sm: '100%', md: 'auto' },
-              flexWrap: 'wrap',
-              '& .mobile-header-action': {
-                minWidth: { xs: 0, sm: 64 },
-                width: { xs: 36, sm: 'auto' },
-                flex: '0 0 auto',
-                px: { xs: 0, sm: 2 },
+              width: { xs: 116, md: 148 },
+              height: { xs: 32, md: 40 },
+              objectFit: 'contain',
+              filter: colorMode === 'light' ? 'invert(1)' : 'none',
+            }}
+          />
+          <Box
+            component='nav'
+            aria-label='Business tools'
+            sx={{
+              gridColumn: { xs: '1 / -1', md: '2' },
+              gridRow: { xs: 2, md: 1 },
+              display: { xs: 'grid', md: 'flex' },
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              justifyContent: 'flex-end',
+              gap: 0.75,
+              '& .MuiButton-root': {
+                minHeight: 42,
+                minWidth: 0,
+                px: { xs: 0.75, sm: 1.5 },
+                color: 'var(--text)',
+                borderColor: 'var(--border)',
+                whiteSpace: 'nowrap',
+                fontSize: { xs: 12.5, sm: 14 },
+                '&:hover': { borderColor: 'var(--accent)', bgcolor: 'var(--panelSoft)' },
               },
-              '& .mobile-header-action .MuiButton-startIcon': {
-                margin: { xs: 0, sm: '0 8px 0 -4px' },
-              },
+              '& .MuiButton-startIcon': { mr: 0.75, ml: 0 },
             }}
           >
+            <Button component={RouterLink} to='/inventory' variant='outlined' startIcon={<FiCheckSquare />} aria-label='Open inventory'>Inventory</Button>
+            <Button component={RouterLink} to='/invoice-templates' variant='outlined' startIcon={<FiFileText />} aria-label='Open invoice maker'>Invoice</Button>
+            <Button component={RouterLink} to='/invoice-templates?documentType=acknowledgement-receipt' variant='outlined' startIcon={<FiCheckCircle />} aria-label='Open acknowledgement receipt maker'>Receipt</Button>
+          </Box>
+          <Stack direction='row' spacing={0.75} sx={{
+            gridColumn: { xs: 2, md: 3 },
+            gridRow: 1,
+            alignItems: 'center',
+            '& .MuiButton-root': { minWidth: 42, minHeight: 42, px: { xs: 1, md: 1.5 }, whiteSpace: 'nowrap', color: 'var(--muted)', borderColor: 'var(--border)' },
+            '& .MuiButton-startIcon': { m: { xs: 0, md: '0 6px 0 0' } },
+          }}>
             <Button
-              className='mobile-header-action'
               aria-label={colorMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               variant='outlined'
               startIcon={colorMode === 'light' ? <FiMoon /> : <FiSun />}
-              onClick={() =>
-                setColorMode((current) => (current === 'light' ? 'dark' : 'light'))
-              }
-              sx={{
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-                background: 'var(--panel)',
-                borderRadius: '8px',
-                fontWeight: 650,
-                textTransform: 'none',
-                minHeight: { xs: 36, sm: 42 },
-                '&:hover': {
-                  borderColor: 'var(--accent)',
-                  background: 'var(--panelSoft)',
-                },
-              }}
+              onClick={() => setColorMode((current) => current === 'light' ? 'dark' : 'light')}
             >
-              <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                {colorMode === 'light' ? 'Dark' : 'Light'}
-              </Box>
+              <Box component='span' sx={{ display: { xs: 'none', md: 'inline' } }}>{colorMode === 'light' ? 'Dark' : 'Light'}</Box>
             </Button>
-            <Button component={RouterLink} to='/inventory' variant='outlined' size='small' startIcon={<FiCheckSquare />} aria-label='Open inventory' sx={{ textTransform: 'none', flexShrink: 0, minHeight: 36, px: 1.5 }}>Inventory</Button>
-            <Button
-              className='mobile-header-action'
-              aria-label='Open invoice maker'
-              component={RouterLink}
-              to='/invoice-templates'
-              variant='outlined'
-              startIcon={<FiFileText />}
-              sx={{
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-                background: 'var(--panel)',
-                borderRadius: '8px',
-                fontWeight: 620,
-                textTransform: 'none',
-                minHeight: { xs: 36, sm: 42 },
-                '&:hover': {
-                  borderColor: 'var(--accent)',
-                  background: 'var(--panelSoft)',
-                },
-              }}
-            >
-              <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>Invoice maker</Box>
-            </Button>
-            <Button
-              className='mobile-header-action'
-              aria-label='Open acknowledgement receipt maker'
-              component={RouterLink}
-              to='/invoice-templates?documentType=acknowledgement-receipt'
-              variant='outlined'
-              startIcon={<FiCheckSquare />}
-              sx={{
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-                background: 'var(--panel)',
-                borderRadius: '8px',
-                fontWeight: 620,
-                textTransform: 'none',
-                minHeight: { xs: 36, sm: 42 },
-                '&:hover': {
-                  borderColor: 'var(--accent)',
-                  background: 'var(--panelSoft)',
-                },
-              }}
-            >
-              <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                Acknowledgement receipt
-              </Box>
-            </Button>
-            <Button
-              className='mobile-header-action'
-              aria-label='Log out'
-              variant='outlined'
-              startIcon={<FiLogOut />}
-              onClick={handleLogout}
-              sx={{
-                borderColor: 'var(--border)',
-                color: 'var(--muted)',
-                background: 'var(--panel)',
-                borderRadius: '8px',
-                fontWeight: 620,
-                textTransform: 'none',
-                minHeight: { xs: 36, sm: 42 },
-                '&:hover': {
-                  borderColor: '#f43f5e',
-                  color: '#f43f5e',
-                  background: 'var(--panelSoft)',
-                },
-              }}
-            >
-              <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>Logout</Box>
+            <Button aria-label='Log out' variant='outlined' startIcon={<FiLogOut />} onClick={handleLogout}>
+              <Box component='span' sx={{ display: { xs: 'none', md: 'inline' } }}>Logout</Box>
             </Button>
           </Stack>
         </Box>
@@ -3269,11 +3193,11 @@ const topLocations = useMemo(() => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              minHeight: 34,
-              mb: 0.75,
+              minHeight: 38,
+              mb: 1,
             }}
           >
-            <Typography sx={{ color: 'var(--muted)', fontSize: 12, fontWeight: 650, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+            <Typography component='h1' sx={{ color: 'var(--text)', fontSize: { xs: 22, md: 25 }, fontWeight: 700, letterSpacing: '-0.025em' }}>
               Business summary
             </Typography>
             <Button
@@ -3285,35 +3209,28 @@ const topLocations = useMemo(() => {
               aria-controls='business-summary-metrics'
               sx={{ color: 'var(--muted)', textTransform: 'none', fontWeight: 620, minWidth: 0, px: 1 }}
             >
-              {summaryExpanded ? 'Compact' : 'Expand'}
+              {summaryExpanded ? 'Show less' : 'More insights'}
             </Button>
           </Box>
           <Box
             id='business-summary-metrics'
             aria-label='Business summary metrics'
             sx={{
-              display: summaryExpanded ? { xs: 'flex', sm: 'grid' } : 'grid',
-              gridTemplateColumns: summaryExpanded
-                ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' }
-                : 'repeat(7, minmax(150px, 1fr))',
-              overflowX: summaryExpanded ? { xs: 'auto', sm: 'visible' } : 'auto',
-              overscrollBehaviorX: 'contain',
-              scrollSnapType: { xs: 'x mandatory', sm: 'none' },
-              scrollbarWidth: 'none',
-              WebkitOverflowScrolling: 'touch',
-              '&::-webkit-scrollbar': { display: 'none' },
-              gap: 1.5,
-              paddingBottom: { xs: 0.5, sm: 0 },
+              display: 'grid',
+              gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(12, minmax(0, 1fr))' },
+              '& > .MuiCard-root': { gridColumn: { xs: 'span 1', md: 'span 3' } },
+              '& > .MuiCard-root:nth-of-type(n+5)': { gridColumn: { xs: 'span 1', md: 'span 4' } },
+              gap: { xs: 1, md: 1.5 },
             }}
           >
           <DashboardMetric
-            label={completedIncomeLabel}
+            label={`Completed income · ${completedIncomeYear}`}
             value={
               incomeBreakdownLoading ? (
                 'Loading...'
               ) : (
                 <Box sx={{ display: 'grid', gap: 0.4 }}>
-                  <Box component='span'>Gross {peso.format(completedIncomeGross)}</Box>
+                  <Box component='span' title='Gross completed income'>{peso.format(completedIncomeGross)} <Box component='span' sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>gross</Box></Box>
                   <Box component='span' sx={{ fontSize: { xs: 13, md: 15 }, color: 'text.secondary', fontWeight: 650 }}>
                     Net {peso.format(completedIncomeNet)}
                   </Box>
@@ -3329,15 +3246,15 @@ const topLocations = useMemo(() => {
             }}
           />
           <DashboardMetric
-            label={`Earnings this ${currentMonthName}`}
+            label={`${currentMonthName} earnings`}
             value={
               incomeBreakdownLoading ? (
                 'Loading...'
               ) : (
                 <Box sx={{ display: 'grid', gap: 0.4 }}>
-                  <Box component='span'>{currentMonthName} gross {peso.format(currentMonthGross)}</Box>
+                  <Box component='span' title='Gross completed income this month'>{peso.format(currentMonthGross)} <Box component='span' sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>gross</Box></Box>
                   <Box component='span' sx={{ fontSize: { xs: 13, md: 15 }, color: 'text.secondary', fontWeight: 650 }}>
-                    {currentMonthName} net {peso.format(currentMonthNet)}
+                    Net {peso.format(currentMonthNet)}
                   </Box>
                 </Box>
               )
@@ -3351,12 +3268,20 @@ const topLocations = useMemo(() => {
             }}
           />
           <DashboardMetric
-            label={totalExpensesLabel}
+            label={`Total expenses · ${completedIncomeYear}`}
             value={peso.format(eventSummary.totalExpenses)}
             detail={`All recorded event expenses in ${completedIncomeYear}`}
             accent='#f43f5e'
             compact={!summaryExpanded}
           />
+          <DashboardMetric
+            label='Avg monthly income'
+            value={peso.format(eventSummary.averageMonthlyRevenue)}
+            detail='Average monthly revenue across all recorded months'
+            accent='var(--accent2)'
+            compact={!summaryExpanded}
+          />
+          {summaryExpanded && <>
           <DashboardMetric
             label={`Top 3 clients (${completedIncomeYear})`}
             value={topClients.length ? (
@@ -3378,13 +3303,6 @@ const topLocations = useMemo(() => {
             compact={!summaryExpanded}
           />
           <DashboardMetric
-            label='Avg monthly income'
-            value={peso.format(eventSummary.averageMonthlyRevenue)}
-            detail='Average monthly revenue across all recorded months'
-            accent='var(--accent2)'
-            compact={!summaryExpanded}
-          />
-          <DashboardMetric
             label='Strongest confirmed month'
             value={confirmedMonths.strongest ? formatYearMonth(confirmedMonths.strongest.month) : '-'}
             detail={confirmedMonths.strongest ? `${peso.format(confirmedMonths.strongest.revenue)} in confirmed bookings` : 'No confirmed bookings yet'}
@@ -3398,6 +3316,7 @@ const topLocations = useMemo(() => {
             accent='#fb923c'
             compact={!summaryExpanded}
           />
+          </>}
           </Box>
         </Box>
 
@@ -3405,25 +3324,23 @@ const topLocations = useMemo(() => {
           component={Card}
           sx={{
             display: 'flex',
-            flexWrap: { xs: 'nowrap', sm: 'wrap' },
+            flexWrap: 'wrap',
             gap: 0.75,
             background: 'var(--panel)',
-            borderRadius: '8px',
-            padding: 0.75,
+            borderRadius: '12px',
+            padding: 1,
             marginBottom: 1.5,
             alignItems: 'center',
-            overflowX: { xs: 'auto', sm: 'visible' },
-            overscrollBehaviorX: 'contain',
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
+            minWidth: 0,
           }}
         >
+          <Box component='nav' aria-label='Dashboard views' sx={{ display: { xs: 'grid', md: 'flex' }, gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', flex: '1 1 auto', minWidth: 0, width: { xs: '100%', md: 'auto' }, gap: { xs: 0.25, md: 0.5 } }}>
           {[
             ['events', FiFileText, 'Events'],
             ['calendar', FiCalendar, 'Calendar'],
             ['analytics', FiBarChart2, 'Analytics'],
-            ['clients', FiUsers, 'All Clients'],
-            ['venues', FiMapPin, 'All Venues'],
+            ['clients', FiUsers, 'Clients'],
+            ['venues', FiMapPin, 'Venues'],
           ].map(([value, Icon, label]) => (
             <Button
               key={value as string}
@@ -3436,23 +3353,31 @@ const topLocations = useMemo(() => {
                 setViewMode(nextView)
               }}
               startIcon={<Icon />}
+              aria-pressed={viewMode === value}
               sx={{
                 flex: '0 0 auto',
-                minHeight: 38,
+                flexDirection: { xs: 'column', md: 'row' },
+                gap: { xs: 0.25, md: 0 },
+                minWidth: 0,
+                px: { xs: 0.25, md: 1.5 },
+                minHeight: { xs: 52, md: 38 },
+                fontSize: { xs: 11.5, md: 14 },
+                '& .MuiButton-startIcon': { m: { xs: 0, md: '0 8px 0 -4px' } },
                 whiteSpace: 'nowrap',
                 borderRadius: '8px',
-                color: viewMode === value ? 'white' : 'text.secondary',
-                background: viewMode === value ? 'primary.main' : 'transparent',
+                color: viewMode === value ? 'var(--accent3)' : 'text.secondary',
+                background: viewMode === value ? 'color-mix(in srgb, var(--accent3) 14%, var(--panel))' : 'transparent',
                 fontWeight: 650,
                 '&:hover': {
-                  background: viewMode === value ? 'primary.dark' : 'action.hover',
+                  background: viewMode === value ? 'color-mix(in srgb, var(--accent3) 22%, var(--panel))' : 'action.hover',
                 },
               }}
             >
               {label as string}
             </Button>
           ))}
-          <Box sx={{ display: { xs: 'none', sm: 'block' }, flex: 1 }} />
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', width: { xs: '100%', md: 'auto' }, gap: 0.75, justifyContent: 'space-between', flexShrink: 0 }}>
           <Button
             onClick={(event) => setPropertiesAnchor(event.currentTarget)}
             sx={{
@@ -3466,22 +3391,22 @@ const topLocations = useMemo(() => {
           >
             Properties
           </Button>
-          <Button
+          <Typography
             sx={{
-              display: { xs: 'none', sm: 'inline-flex' },
+              display: { xs: 'inline', sm: 'inline' },
               borderRadius: '8px',
               color: 'var(--muted)',
-              fontWeight: 620,
-              textTransform: 'none',
-              pointerEvents: 'none',
+              fontWeight: 500,
+              fontSize: 12,
+              whiteSpace: 'nowrap',
             }}
           >
             {viewMode === 'clients'
               ? `${clientSummaries.length} clients`
               : viewMode === 'venues'
                 ? `${venueSummaries.length} venues`
-                : `${eventsTotal} rows`}
-          </Button>
+                 : `${eventsTotal} ${eventsTotal === 1 ? 'event' : 'events'}`}
+          </Typography>
           <Button
             aria-label='Add event'
             variant='contained'
@@ -3506,6 +3431,7 @@ const topLocations = useMemo(() => {
           >
             Add event
           </Button>
+          </Box>
         </Box>
         <Menu
           anchorEl={propertiesAnchor}
@@ -3556,24 +3482,22 @@ const topLocations = useMemo(() => {
             component={Card}
             sx={{
               background: 'var(--panel)',
-              borderRadius: '8px',
+              borderRadius: '12px',
               overflow: 'hidden',
             }}
           >
             <Box
               sx={{
                 display: 'flex',
-                flexWrap: { xs: 'nowrap', sm: 'wrap' },
+                flexWrap: 'wrap',
                 gap: 1,
                 padding: { xs: 1.5, md: 2 },
                 borderBottom: '1px solid var(--borderSoft)',
                 background: 'var(--panel)',
-                overflowX: { xs: 'auto', sm: 'visible' },
-                overscrollBehaviorX: 'contain',
-                scrollbarWidth: 'none',
-                '&::-webkit-scrollbar': { display: 'none' },
+                alignItems: 'center',
               }}
             >
+              <Box aria-label='Quick event filters' sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
               {savedViews.map((item) => (
                 <Chip
                   key={item.key}
@@ -3589,7 +3513,7 @@ const topLocations = useMemo(() => {
                   sx={{ flex: '0 0 auto', borderRadius: '8px', px: 0.5 }}
                 />
               ))}
-              <Box sx={{ display: { xs: 'none', sm: 'block' }, flex: 1 }} />
+              </Box>
               <TextField
                 inputRef={searchInputRef}
                 value={query}
@@ -3605,9 +3529,9 @@ const topLocations = useMemo(() => {
                   },
                 }}
                 sx={{
-                  flex: '0 1 320px',
-                  minWidth: { xs: 220, sm: 260 },
-                  maxWidth: 360,
+                  flex: { xs: '1 1 150px', md: '0 1 280px' },
+                  minWidth: 0,
+                  maxWidth: { xs: 'none', md: 360 },
                 }}
               />
               <Chip
@@ -3630,7 +3554,7 @@ const topLocations = useMemo(() => {
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: 'repeat(7, minmax(130px, 1fr))' },
+                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(7, minmax(0, 1fr))' },
                 gap: 1,
                 padding: { xs: 1.5, md: 2 },
                 borderBottom: '1px solid var(--borderSoft)',
@@ -3644,13 +3568,13 @@ const topLocations = useMemo(() => {
                 aria-expanded={mobileFiltersOpen}
                 sx={{
                   display: { xs: 'inline-flex', md: 'none' },
-                  minWidth: 44,
+                  gridColumn: '1 / -1',
+                  minHeight: 38,
                   px: 1.25,
-                  justifySelf: 'end',
-                  '& .MuiButton-startIcon': { margin: 0 },
+                  justifySelf: 'start',
                 }}
               >
-                <Box component='span' sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                <Box component='span'>
                   {mobileFiltersOpen ? 'Hide filters' : 'Show filters'}
                 </Box>
               </Button>
@@ -3663,7 +3587,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 <MenuItem value='All'>All records</MenuItem>
                 <MenuItem value='event'>Events</MenuItem>
@@ -3678,7 +3602,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 {yearOptions.map((year) => (
                   <MenuItem key={year} value={year}>
@@ -3695,7 +3619,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 {statusOptions.map((status) => (
                   <MenuItem key={status} value={status}>
@@ -3712,7 +3636,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 {eventTypeOptions.map((eventType) => (
                   <MenuItem key={eventType} value={eventType}>
@@ -3729,7 +3653,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 {packageOptions.map((packageName) => (
                   <MenuItem key={packageName} value={packageName}>
@@ -3746,7 +3670,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 {[
                   ['eventDate', 'Event date'],
@@ -3769,7 +3693,7 @@ const topLocations = useMemo(() => {
                   setPage(0)
                 }}
                 size='small'
-                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                sx={{ display: { xs: mobileFiltersOpen ? 'inline-flex' : 'none', md: 'inline-flex' }, minWidth: 0 }}
               >
                 <MenuItem value='asc'>Ascending</MenuItem>
                 <MenuItem value='desc'>Descending</MenuItem>
@@ -3792,20 +3716,90 @@ const topLocations = useMemo(() => {
                 }
               }}
               sx={{
-                maxHeight: 620,
-                scrollbarWidth: 'none',
-                '&::-webkit-scrollbar': { display: 'none' },
+                maxHeight: { xs: 660, md: 680 },
+                scrollbarWidth: 'thin',
+                '& .MuiTable-root': { minWidth: Math.max(640, visibleTableColumns.length * 105 + 190) },
+                '& .MuiTableHead-root th:last-child': {
+                  position: 'sticky', right: 0, zIndex: 3,
+                  bgcolor: 'var(--panelSoft)',
+                },
+                '& [data-field="actions"]': {
+                  position: 'sticky', right: 0, zIndex: 1,
+                  bgcolor: 'var(--panel)',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '-1px 0 var(--borderSoft)',
+                  '& .MuiIconButton-root': { px: 0.75 },
+                },
+                [muiTheme.breakpoints.down('md')]: {
+                  overflowX: 'hidden',
+                  '& .MuiTable-root': { display: 'block', minWidth: 0, width: '100%' },
+                  '& .MuiTableHead-root': { display: 'none' },
+                  '& .MuiTableBody-root': { display: 'block', width: '100%' },
+                  '& .MuiTableBody-root tr:not([data-event-row])': {
+                    display: 'block',
+                    '& td': { display: 'block', width: '100%', boxSizing: 'border-box' },
+                  },
+                  '& [data-event-row]': {
+                    position: 'relative',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: 1,
+                    p: 1.5,
+                    m: 1,
+                    border: '1px solid var(--border)',
+                    borderRadius: '10px',
+                    bgcolor: 'var(--panelSoft)',
+                    '& td': {
+                      display: 'block',
+                      width: 'auto !important',
+                      maxWidth: 'none !important',
+                      minWidth: 0,
+                      borderBottom: 'none',
+                      whiteSpace: 'normal !important',
+                      padding: '4px 0 !important',
+                      overflowWrap: 'anywhere',
+                    },
+                    '& td[data-label]::before': {
+                      content: 'attr(data-label)',
+                      display: 'block',
+                      fontSize: 11,
+                      color: 'var(--muted)',
+                      fontWeight: 600,
+                      mb: 0.25,
+                    },
+                    '& td[data-field="event"], & td[data-field="actions"]': { gridColumn: '1 / -1' },
+                    '& td[data-field="event"]': { borderBottom: '1px solid var(--border)', pb: '10px !important' },
+                    '&:has(td[data-field="complete"] button) td[data-field="event"]': { pr: '36px !important' },
+                    '& td[data-field="complete"]': {
+                      display: 'none',
+                      position: 'absolute',
+                      right: 10,
+                      top: 10,
+                      '&:has(button)': { display: 'block' },
+                    },
+                    '& td[data-field="actions"]': {
+                      position: 'static',
+                      bgcolor: 'transparent',
+                      boxShadow: 'none',
+                      borderTop: '1px solid var(--border)',
+                      textAlign: 'right',
+                      '& .MuiIconButton-root': { minWidth: 40, minHeight: 40 },
+                    },
+                    '& .MuiTypography-noWrap': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+                  },
+                },
               }}
             >
-              <Table stickyHeader size='small'>
+              <Table stickyHeader size='small' role='table' aria-label='Events list'>
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ width: 44, px: 1 }} />
-                    {[...visibleTableColumns.map((column) => column.label), ''].map((header) => (
+                    {[...visibleTableColumns.map((column) => column.label), 'Actions'].map((header) => (
                       <TableCell
                         key={header}
                         sx={{
                           color: 'text.secondary',
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {header}
@@ -3813,7 +3807,7 @@ const topLocations = useMemo(() => {
                     ))}
                   </TableRow>
                 </TableHead>
-                <TableBody>
+                <TableBody role='rowgroup'>
                   {eventsLoading && page === 0 ? (
                     <EventTableSkeletonRows
                       rowCount={EVENTS_BATCH_SIZE}
@@ -3839,12 +3833,13 @@ const topLocations = useMemo(() => {
                     return (
                       <TableRow
                         key={event.id}
+                        data-event-row
+                        role='row'
                         hover
                         sx={{
-                          opacity: eventIsDone ? 0.6 : 1,
+                          opacity: eventIsDone ? 0.85 : 1,
                           transition: 'opacity 150ms ease',
                           '& td': {
-                            color: 'var(--text)',
                             borderColor: 'var(--borderSoft)',
                             py: 1.3,
                             px: 1.75,
@@ -3854,7 +3849,7 @@ const topLocations = useMemo(() => {
                           },
                         }}
                       >
-                        <TableCell sx={{ width: 44, px: 1, py: 0 }}>
+                        <TableCell data-field='complete' sx={{ width: 44, px: 1, py: 0 }}>
                           {eventIsDone ? (
                             <IconButton
                               size='small'
@@ -3885,15 +3880,15 @@ const topLocations = useMemo(() => {
                           ) : null}
                         </TableCell>
                         {visibleColumns.event ? (
-                          <TableCell sx={{ width: 230, maxWidth: 260 }}>
+                          <TableCell data-field='event' sx={{ width: 230, maxWidth: 260 }}>
                             <Stack direction='row' spacing={0.75} sx={{ minWidth: 0, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                              <Typography noWrap sx={{ minWidth: 0, fontSize: 13.5, fontWeight: 650, color: 'var(--text)' }}>
+                              <Typography noWrap title={event.name} sx={{ minWidth: 0, fontSize: { xs: 16, md: 14 }, fontWeight: 700, color: 'var(--text)' }}>
                                 {event.recordType === 'churchConsultation' ? 'Church Consultation' : event.name || 'Untitled event'}
                               </Typography>
                               {event.recordType === 'churchConsultation' ? <Chip label='Consultation' size='small' color='secondary' sx={{ height: 20, fontSize: 10 }} /> : null}
                               {isNewlyCreatedEvent(event) ? (
                                 <Chip
-                                  label='🔥 Newly added'
+                                  label='New'
                                   size='small'
                                   sx={{
                                     flex: '0 0 auto',
@@ -3901,7 +3896,7 @@ const topLocations = useMemo(() => {
                                     background: 'linear-gradient(135deg, #1e1b4b, #111827)',
                                     color: '#ffffff',
                                     border: '1px solid rgba(251, 146, 60, 0.75)',
-                                    boxShadow: '0 0 10px rgba(249, 115, 22, 0.3)',
+                                    boxShadow: 'none',
                                     fontSize: 10,
                                     fontWeight: 750,
                                     letterSpacing: '0.02em',
@@ -3929,43 +3924,43 @@ const topLocations = useMemo(() => {
                               ) : null}
                             </Stack>
                             <Typography noWrap sx={{ fontSize: 12, color: 'var(--muted)' }}>
-                              {event.recordType === 'churchConsultation' ? event.churchName : event.notes || 'No notes'}
+                              {event.recordType === 'churchConsultation' ? event.churchName : event.notes || ''}
                             </Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.date ? (
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                            <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{formatEventDateRange(event)}</Typography>
+                          <TableCell data-field='date' data-label='Date & ingress' sx={{ whiteSpace: 'nowrap' }}>
+                            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{formatEventDateRange(event)}</Typography>
                             <Typography sx={{ fontSize: 12, color: 'var(--muted)' }}>Ingress: {formatIngressTime(event.eventTime)}</Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.client ? (
-                          <TableCell sx={{ width: 150, maxWidth: 170 }}>
-                            <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600 }}>
+                          <TableCell data-field='client' data-label='Client' sx={{ width: 150, maxWidth: 170 }}>
+                            <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>
                               {event.clientName || 'No client'}
                             </Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.location ? (
-                          <TableCell sx={{ width: 190, maxWidth: 220 }}>
-                            <Typography noWrap sx={{ fontSize: 12.5 }}>
+                          <TableCell data-field='location' data-label='Venue' sx={{ width: 190, maxWidth: 220 }}>
+                            <Typography noWrap sx={{ fontSize: 13 }}>
                               {event.location || 'No location'}
                             </Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.type ? (
-                          <TableCell sx={{ width: 120, maxWidth: 130 }}>
-                            <Typography noWrap sx={{ fontSize: 12.5 }}>
+                          <TableCell data-field='type' data-label='Service' sx={{ width: 120, maxWidth: 130 }}>
+                            <Typography noWrap sx={{ fontSize: 13 }}>
                               {event.recordType === 'churchConsultation' ? event.consultationConcern || 'Church consultation' : event.eventType || 'Unspecified'}
                             </Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.package ? (
-                          <TableCell sx={{ width: 210, maxWidth: 220 }}>
+                          <TableCell data-field='package' data-label='Package' sx={{ width: 210, maxWidth: 220 }}>
                             {(() => {
                               const label = event.recordType === 'churchConsultation' ? 'Consultation' : event.packageName || 'Unspecified'
                               return (
-                                <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center', maxWidth: 210 }}>
+                                <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center', maxWidth: 210, flexWrap: 'wrap', rowGap: 0.5 }}>
                                   {getPackageBadges(label).map((badge) => {
                                     const packageTone = badge === 'LED Wall'
                                       ? { background: 'linear-gradient(135deg, #be123c, #e11d48)', border: '#fda4af', color: '#ffffff' }
@@ -3996,39 +3991,39 @@ const topLocations = useMemo(() => {
                           </TableCell>
                         ) : null}
                         {visibleColumns.amount ? (
-                          <TableCell sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                          <TableCell data-field='amount' data-label='Amount' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13 }}>
                             {event.agreedAmount == null ? '-' : peso.format(event.agreedAmount)}
                           </TableCell>
                         ) : null}
                         {visibleColumns.paid ? (
-                          <TableCell sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 12.5, color: 'var(--muted)' }}>
+                          <TableCell data-field='paid' data-label='Paid' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
                             {event.amountPaid == null ? '-' : peso.format(event.amountPaid)}
                           </TableCell>
                         ) : null}
                         {visibleColumns.balance ? (
-                          <TableCell sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 12.5, color: getBalance(event) > 0 ? '#f43f5e' : 'var(--muted)' }}>
+                          <TableCell data-field='balance' data-label='Balance' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: getBalance(event) > 0 ? '#f43f5e' : 'var(--muted)' }}>
                             {event.agreedAmount == null ? '-' : peso.format(getBalance(event))}
                           </TableCell>
                         ) : null}
                         {visibleColumns.expenses ? (
-                          <TableCell sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 12.5, color: 'var(--muted)' }}>
+                          <TableCell data-field='expenses' data-label='Expenses' sx={{ fontWeight: 650, whiteSpace: 'nowrap', fontSize: 13, color: 'var(--muted)' }}>
                             {peso.format(event.expenseTotal)}
                           </TableCell>
                         ) : null}
                         {visibleColumns.income ? (
-                          <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontSize: 12.5, color: getIncome(event) < 0 ? '#f43f5e' : 'var(--text)' }}>
+                          <TableCell data-field='income' data-label='Income' sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontSize: 13, color: getIncome(event) < 0 ? '#f43f5e' : 'var(--text)' }}>
                             {event.agreedAmount == null ? '-' : peso.format(getIncome(event))}
                           </TableCell>
                         ) : null}
                         {visibleColumns.source ? (
-                          <TableCell sx={{ width: 130, maxWidth: 150 }}>
-                            <Typography noWrap sx={{ fontSize: 12.5 }}>
+                          <TableCell data-field='source' data-label='Source' sx={{ width: 130, maxWidth: 150 }}>
+                            <Typography noWrap sx={{ fontSize: 13 }}>
                               {event.bookingSource || 'Unknown'}
                             </Typography>
                           </TableCell>
                         ) : null}
                         {visibleColumns.status ? (
-                          <TableCell>
+                          <TableCell data-field='status' data-label='Status'>
                             <Chip
                               label={event.status || 'No status'}
                               size='small'
@@ -4041,7 +4036,7 @@ const topLocations = useMemo(() => {
                             />
                           </TableCell>
                         ) : null}
-                        <TableCell align='right'>
+                        <TableCell data-field='actions' align='right' sx={{ whiteSpace: 'nowrap' }}>
                           {event.recordType === 'event' ? <Tooltip title={copiedEventId === event.id ? 'Copied crew-safe brief' : 'Copy crew-safe brief'}>
                             <IconButton
                               sx={{ color: copiedEventId === event.id ? '#22c55e' : 'var(--muted)' }}
@@ -4093,9 +4088,9 @@ const topLocations = useMemo(() => {
                       <TableCell
                         colSpan={visibleTableColumns.length + 2}
                         align='center'
-                        sx={{ py: 2, color: 'text.secondary', borderColor: 'var(--borderSoft)', fontSize: 12.5 }}
+                        sx={{ py: 2, color: 'text.secondary', borderColor: 'var(--borderSoft)', fontSize: 13 }}
                       >
-                        All {eventsTotal} events loaded
+                        All {eventsTotal} {eventsTotal === 1 ? 'event' : 'events'} loaded
                       </TableCell>
                     </TableRow>
                   ) : null}
