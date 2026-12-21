@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+const liveMode = process.env.INVENTORY_TEST_LIVE === '1'
 const baseURL = 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: './tests/e2e',
+  testMatch: liveMode ? '**/inventory-live.spec.ts' : '**/inventory.spec.ts',
   fullyParallel: true,
   timeout: 90000,
   workers: 2,
@@ -25,6 +27,6 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60000,
-    env: { VITE_AUTH_USERNAME: 'playwright-test-user', VITE_AUTH_PASSWORD: 'playwright-test-password', VITE_INVENTORY_API_URL: '/inventory-api', VITE_INVENTORY_LIVE_UI: 'false' },
+    env: { VITE_AUTH_USERNAME: 'playwright-test-user', VITE_AUTH_PASSWORD: 'playwright-test-password', VITE_INVENTORY_API_URL: '/inventory-api', VITE_INVENTORY_LIVE_UI: liveMode ? 'true' : 'false' },
   },
 })
