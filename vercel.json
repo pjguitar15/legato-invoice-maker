@@ -10,7 +10,7 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "/api/backend/:path*"
+      "destination": "/api/backend?path=:path*"
     },
     {
       "source": "/(.*)",
