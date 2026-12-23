@@ -160,7 +160,7 @@ test('rental is scoped to its assigned event and can be returned to supplier',as
   await expect(card(page,'Digital mixer rental')).toContainText('0/1')
 })
 
-test('continuous camera scans real QR pixels, prevents duplicates and captures quantity without reopening',async({page})=>{
+test('scan, review and confirm hides the camera, prevents duplicates and captures quantity',async({page})=>{
   const images=Object.fromEntries(await Promise.all(['LGT-SP-002','LGT-MIC-001','UNKNOWN','LGT-SP-001'].map(async code=>[code,await QRCode.toDataURL(code,{width:480,margin:4})])))
   await page.addInitScript(({images})=>{
     let current='LGT-SP-002'
@@ -191,10 +191,13 @@ test('continuous camera scans real QR pixels, prevents duplicates and captures q
   await expect(page.getByRole('combobox',{name:/^Vehicle(?: |$)/})).toHaveCount(0)
   await expect(page.getByLabel('Notes / condition details')).toBeVisible({timeout:15000})
   await expect(page.getByLabel('Quantity',{exact:true})).toHaveValue('1')
+  await expect(page.locator('video')).toBeHidden()
+  await expect(page.getByRole('button',{name:'Close camera'})).toBeHidden()
   await page.getByRole('button',{name:'Confirm load out'}).click()
   await saved(page,'Load out','Powered speaker 02')
   await expect(page.getByText('1 saved',{exact:true})).toBeVisible()
-  // The camera remains open, but the same visible sticker must not reselect.
+  // The camera returns after confirmation, but the same sticker must not reselect.
+  await expect(page.locator('video')).toBeVisible()
   await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
   await page.waitForTimeout(1100)
   await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
@@ -203,18 +206,26 @@ test('continuous camera scans real QR pixels, prevents duplicates and captures q
   await expect(page.getByText('No equipment matches that code.')).toBeVisible()
   await show('LGT-MIC-001')
   await expect(page.getByRole('heading',{name:'Microphone stand',exact:true})).toBeVisible()
+  await expect(page.locator('video')).toBeHidden()
+  await show('LGT-SP-001')
+  await page.waitForTimeout(350)
+  await expect(page.getByRole('heading',{name:'Microphone stand',exact:true})).toBeVisible()
+  await show('LGT-MIC-001')
   await page.getByRole('button',{name:'Increase quantity'}).click()
   await page.getByRole('button',{name:'Increase quantity'}).click()
   await expect(page.getByLabel('Quantity',{exact:true})).toHaveValue('3')
   await page.getByRole('button',{name:'Confirm load out'}).click()
   await saved(page,'Load out','Microphone stand')
   await expect(page.getByText('2 saved',{exact:true})).toBeVisible()
+  await expect(page.locator('video')).toBeVisible()
   const checklist=page.getByRole('region',{name:'Scan checklist'})
   await expect(checklist.getByText('4 recorded',{exact:true})).toBeVisible()
   await expect(checklist.getByText('Microphone stand',{exact:true}).first()).toBeVisible()
   await show('LGT-SP-001')
   await expect(page.getByRole('heading',{name:'Powered speaker 01',exact:true})).toBeVisible()
+  await expect(page.locator('video')).toBeHidden()
   await page.getByRole('button',{name:'Skip item'}).click()
+  await expect(page.locator('video')).toBeVisible()
   await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
   await page.getByRole('button',{name:'Close camera'}).click()
   await expect(page.getByRole('button',{name:'Scan QR code'})).toBeVisible()
