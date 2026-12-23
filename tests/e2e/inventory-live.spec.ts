@@ -51,4 +51,8 @@ test('crew can operate inventory without catalogue controls or spoofing their na
  await page.getByRole('tab',{name:'Event operations'}).click()
  await expect(page.getByLabel('Crew member')).toHaveValue('Test Operator')
  await expect(page.getByLabel('Crew member')).toBeDisabled()
+ await expect(page.getByRole('button',{name:'Scan QR code'})).toBeDisabled()
+ await page.getByRole('combobox',{name:/^Event(?: |$)/}).click()
+ await page.getByRole('option',{name:/^Sample wedding/}).click()
+ await expect(page.getByRole('button',{name:'Scan QR code'})).toBeEnabled()
 })

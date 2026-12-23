@@ -160,25 +160,69 @@ test('rental is scoped to its assigned event and can be returned to supplier',as
   await expect(card(page,'Digital mixer rental')).toContainText('0/1')
 })
 
-test('camera scanner decodes real QR pixels supplied by synthetic video',async({page})=>{
-  const image=await QRCode.toDataURL('LGT-SP-002',{width:480,margin:4})
-  await page.addInitScript(({image})=>{
+test('continuous camera scans real QR pixels, prevents duplicates and captures quantity without reopening',async({page})=>{
+  const images=Object.fromEntries(await Promise.all(['LGT-SP-002','LGT-MIC-001','UNKNOWN','LGT-SP-001'].map(async code=>[code,await QRCode.toDataURL(code,{width:480,margin:4})])))
+  await page.addInitScript(({images})=>{
+    let current='LGT-SP-002'
+    window.addEventListener('fixture-qr',e=>{current=(e as CustomEvent<string>).detail})
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
       const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480
       const ctx=canvas.getContext('2d')!
-      const img=new Image();img.src=image;await img.decode()
-      const draw=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,640,480);ctx.drawImage(img,80,0,480,480)}
+      const decoded=Object.fromEntries(await Promise.all(Object.entries(images).map(async ([code,src])=>{const img=new Image();img.src=src;await img.decode();return [code,img]})))
+      const draw=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,640,480);if(decoded[current])ctx.drawImage(decoded[current],80,0,480,480)}
       draw();setInterval(draw,100)
-      return canvas.captureStream(10)
+      const stream=canvas.captureStream(10)
+      window.dispatchEvent(new CustomEvent('fixture-camera-ready'))
+      Object.defineProperty(window,'fixtureVideoTrack',{configurable:true,value:stream.getVideoTracks()[0]})
+      return stream
     }})
-  },{image})
+  },{images})
+  const show=(code:string)=>page.evaluate(code=>window.dispatchEvent(new CustomEvent('fixture-qr',{detail:code})),code)
   await auth(page);await operations(page)
   await page.getByRole('button',{name:'Scan QR code'}).click()
-  await expect(page.getByLabel('Equipment code')).toHaveValue('LGT-SP-002',{timeout:15000})
-  await expect(page.getByLabel('Notes / condition details')).toBeVisible()
+  await expect(page.getByRole('combobox',{name:/^Event(?: |$)/})).toBeDisabled()
+  await expect(page.getByRole('combobox',{name:/^Vehicle(?: |$)/})).toBeDisabled()
+  await expect(page.getByLabel('Notes / condition details')).toBeVisible({timeout:15000})
+  await expect(page.getByLabel('Quantity',{exact:true})).toHaveValue('1')
   await page.getByRole('button',{name:'Confirm load out'}).click()
   await saved(page,'Load out','Powered speaker 02')
-  expect((await localState(page)).movements[0].method).toBe('scan')
+  await expect(page.getByText('1 saved',{exact:true})).toBeVisible()
+  // The camera remains open, but the same visible sticker must not reselect.
+  await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
+  await page.waitForTimeout(1100)
+  await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
+  expect(await page.evaluate(()=>document.querySelector('video')?.srcObject instanceof MediaStream)).toBeTruthy()
+  await show('UNKNOWN')
+  await expect(page.getByText('No equipment matches that code.')).toBeVisible()
+  await show('LGT-MIC-001')
+  await expect(page.getByRole('heading',{name:'Microphone stand',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Increase quantity'}).click()
+  await page.getByRole('button',{name:'Increase quantity'}).click()
+  await expect(page.getByLabel('Quantity',{exact:true})).toHaveValue('3')
+  await page.getByRole('button',{name:'Confirm load out'}).click()
+  await saved(page,'Load out','Microphone stand')
+  await expect(page.getByText('2 saved',{exact:true})).toBeVisible()
+  await show('LGT-SP-001')
+  await expect(page.getByRole('heading',{name:'Powered speaker 01',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Skip item'}).click()
+  await expect(page.getByRole('button',{name:'Confirm load out'})).toHaveCount(0)
+  await page.getByRole('button',{name:'Close camera'}).click()
+  await expect(page.getByRole('button',{name:'Scan QR code'})).toBeVisible()
+  await expect(page.getByRole('combobox',{name:/^Vehicle(?: |$)/})).toBeEnabled()
+  expect(await page.evaluate(()=>(window as unknown as {fixtureVideoTrack:MediaStreamTrack}).fixtureVideoTrack.readyState)).toBe('ended')
+  const movements=(await localState(page)).movements
+  expect(movements.map(m=>[m.itemId,m.quantity,m.method,m.actor])).toEqual([['sp-2',1,'scan','Playwright Crew'],['mic',3,'scan','Playwright Crew']])
+})
+
+test('camera denial allows manual entry without recording a scan',async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{throw new DOMException('Permission denied','NotAllowedError')}}))
+  await auth(page);await operations(page)
+  await page.getByRole('button',{name:'Scan QR code'}).click()
+  await expect(page.getByText(/Camera unavailable/)).toBeVisible()
+  await page.getByRole('button',{name:'Close camera'}).click()
+  await capture(page,'Load out',/^Powered speaker 02/,1)
+  await saved(page,'Load out','Powered speaker 02')
+  expect((await localState(page)).movements[0].method).toBe('manual')
 })
 
 test('shared preview retry preserves command ID after response loss (mock API)',async({page})=>{
