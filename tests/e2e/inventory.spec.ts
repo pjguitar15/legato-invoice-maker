@@ -39,7 +39,7 @@ test('login preserves the requested inventory deep link',async({page})=>{
   await page.goto('/inventory')
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('Email').fill('admin@example.com')
-  await page.getByLabel('Password').fill('playwright-test-password')
+  await page.getByLabel('Password',{exact:true}).fill('playwright-test-password')
   await page.getByRole('button',{name:'Sign in'}).click()
   await expect(page).toHaveURL(/\/inventory$/)
   await expect(page.getByRole('tab',{name:'Event operations'})).toBeVisible()
