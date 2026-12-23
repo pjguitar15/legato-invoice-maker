@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('legato-auth', 'true'))
   await page.route('**/api/**', route => route.abort())
+  await page.route('**/api/auth/me',route=>route.fulfill({json:{user:{id:'admin-fixture',name:'Test Admin',email:'admin@example.com',role:'admin',status:'active'}}}))
   // Open a fresh custom draft before entering the document editor.
   await page.goto('/package/custom')
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('legato-invoice-builder') || '{}').activePackageId === 'custom')

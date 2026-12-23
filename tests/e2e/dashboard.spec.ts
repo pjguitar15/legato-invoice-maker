@@ -18,13 +18,14 @@ async function openDashboard(page: Page, extraRecords: MockEvent[] = [], delay =
   ]
   records.push(...extraRecords)
   const deleted = new Map<string, MockEvent>()
-  await page.addInitScript(() => localStorage.setItem('legato-auth', 'true'))
   // All API requests are intercepted. No business data is read or changed.
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     const method = route.request().method()
     if (delay && method === 'GET') await new Promise(resolve => setTimeout(resolve, delay))
     const json = (body: unknown) => route.fulfill({ json: body })
+    if (url.pathname === '/api/auth/me') return json({user:{id:'admin-fixture',name:'Test Admin',email:'admin@example.com',role:'admin',status:'active'}})
+    if (url.pathname === '/api/auth/logout') return route.fulfill({status:204})
     if (url.pathname === '/api/events/facets') return json({ data: {
       crews: [], eventTypes: ['Wedding','Concert'], packages: ['Audio and lighting'], statuses: ['Deposit Paid','Completed','Booked'], years: [today.slice(0,4)],
     } })
@@ -274,6 +275,10 @@ test('search, filters, event editor and dashboard views remain operational', asy
 test('calendar today, skeletons, favicon and complete analytics totals', async ({ page, isMobile }, testInfo) => {
   const extra = Array.from({length: 24}, (_, i) => ({...event, id: 'extra-' + i, name: 'Extra booking ' + i, agreedAmount: 1000, amountPaid: 0}))
   await openDashboard(page, extra, 350)
+  let release: () => void = () => {}
+  let gate = Promise.resolve()
+  const holdEvents = () => { gate = new Promise<void>(resolve => { release = resolve }) }
+  await page.route('**/api/events?*', async route => { await gate; await route.fallback() })
   const navigate = async (name: string) => {
     if (isMobile) await page.getByRole('button', {name: 'Open navigation'}).click()
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name, exact: true}).click()
@@ -281,11 +286,12 @@ test('calendar today, skeletons, favicon and complete analytics totals', async (
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/favicon.svg')
   const favicon = await page.request.get('/favicon.svg')
   expect(await favicon.text()).toContain('<circle')
+  holdEvents()
   await navigate('Calendar')
   const current = page.locator('[data-calendar-date][aria-current=date]')
   await expect(current).toHaveCount(1)
   const currentDate = await current.getAttribute('data-calendar-date')
-  await expect(page.locator('.MuiSkeleton-root').first()).toBeVisible()
+  try { await expect(page.locator('.MuiSkeleton-root').first()).toBeVisible() } finally { release() }
   await expect(page.getByText('26 events scheduled')).toBeVisible()
   await page.getByRole('button', {name: 'Go to previous month'}).click()
   await expect(current).toHaveCount(0)
@@ -293,8 +299,9 @@ test('calendar today, skeletons, favicon and complete analytics totals', async (
   await expect(current).toHaveAttribute('data-calendar-date', currentDate!)
   await expect(page.getByText('26 events scheduled')).toBeVisible()
   await page.screenshot({path:testInfo.outputPath('calendar.png'), fullPage:true})
+  holdEvents()
   await navigate('Analytics')
-  await expect(page.locator('[aria-busy=true] .MuiSkeleton-root').first()).toBeVisible()
+  try { await expect(page.locator('[aria-busy=true] .MuiSkeleton-root').first()).toBeVisible() } finally { release() }
   await expect(page.getByText('Non-cancelled booked value')).toBeVisible()
   await expect(page.getByText('₱99,000', {exact:true}).first()).toBeVisible()
   await expect(page.getByText('Completed net income')).toBeVisible()

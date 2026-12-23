@@ -2,7 +2,7 @@ name: Inventory tests
 
 on:
   push:
-    branches: [main, 'feature/inventory-management']
+    branches: [main, 'feature/inventory-management', 'feature/invite-authentication']
   pull_request:
     branches: [main]
   workflow_dispatch:

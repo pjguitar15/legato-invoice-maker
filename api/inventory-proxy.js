@@ -14,7 +14,7 @@ export default async function handler(req,res){
     target=new URL(req.method==='POST'?'/api/inventory/commands':'/api/inventory',url.origin)
   }catch{res.status(503).json({error:'Inventory backend URL is not configured correctly.'});return}
   const headers={}
-  for(const key of ['x-inventory-mode','x-inventory-session','x-inventory-preview-token','authorization'])if(typeof req.headers[key]==='string')headers[key]=req.headers[key]
+  for(const key of ['x-inventory-mode','x-inventory-session','x-inventory-preview-token','cookie','origin'])if(typeof req.headers[key]==='string')headers[key]=req.headers[key]
   if(mode==='preview'&&process.env.INVENTORY_VERCEL_BYPASS_SECRET)headers['x-vercel-protection-bypass']=process.env.INVENTORY_VERCEL_BYPASS_SECRET
   if(req.method==='POST')headers['Content-Type']='application/json'
   try{

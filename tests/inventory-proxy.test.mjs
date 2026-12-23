@@ -9,7 +9,7 @@ const request=async(mode,env={})=>{
    for(const key of ['VERCEL_ENV','INVENTORY_BACKEND_URL','INVENTORY_LIVE_BACKEND_URL','INVENTORY_VERCEL_BYPASS_SECRET'])delete process.env[key]
    Object.assign(process.env,env)
    globalThis.fetch=async (url,options)=>{requests.push({url:String(url),options});return new Response(JSON.stringify({state:{},version:0}),{status:200,headers:{'Content-Type':'application/json'}})}
-   await handler({method:'GET',headers:{'x-inventory-mode':mode,authorization:'Bearer test-only'}},{setHeader(){},status(value){status=value;return this},json(value){body=value;return this}})
+   await handler({method:'GET',headers:{'x-inventory-mode':mode,cookie:'legato_session=test-only',origin:'https://legato-invoice-maker.vercel.app'}},{setHeader(){},status(value){status=value;return this},json(value){body=value;return this}})
    return {requests,status,body}
  } finally {
    for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key]
@@ -21,7 +21,7 @@ test('live inventory targets production, without preview bypass secret',async()=
  const r=await request('live',{VERCEL_ENV:'production',INVENTORY_BACKEND_URL:'https://example.invalid',INVENTORY_VERCEL_BYPASS_SECRET:'test-only'})
  assert.equal(r.status,200)
  assert.equal(r.requests[0].url,'https://legato-business-tools-backend.vercel.app/api/inventory')
- assert.equal(r.requests[0].options.headers.authorization,'Bearer test-only')
+ assert.equal(r.requests[0].options.headers.cookie,'legato_session=test-only')
  assert.equal(r.requests[0].options.headers['x-vercel-protection-bypass'],undefined)
 })
 test('preview deployments cannot forward live requests',async()=>{

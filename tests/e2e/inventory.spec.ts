@@ -8,9 +8,9 @@ const select = async (page:Page,label:string,option:string|RegExp) => {
   await page.getByRole('option',{name:option,exact:typeof option==='string'}).click()
 }
 const auth = async (page:Page) => {
-  await page.addInitScript(()=>localStorage.setItem('legato-auth','true'))
   // Never let this suite read or mutate the actual Business Manager API.
   await page.route('**/api/**',route=>route.abort())
+  await page.route('**/api/auth/me',route=>route.fulfill({json:{user:{id:'admin-fixture',name:'Test Admin',email:'admin@example.com',role:'admin',status:'active'}}}))
   await page.goto('/inventory')
   await expect(page.getByRole('heading',{name:'Inventory',exact:true})).toBeVisible()
 }
@@ -34,18 +34,20 @@ const localState = (page:Page):Promise<State> => page.evaluate(()=>JSON.parse(lo
 
 test('login preserves the requested inventory deep link',async({page})=>{
   await page.route('**/api/**',route=>route.abort())
+  await page.route('**/api/auth/me',route=>route.fulfill({status:401,json:{error:'Sign in'}}))
+  await page.route('**/api/auth/login',route=>route.fulfill({json:{user:{id:'admin-fixture',name:'Test Admin',email:'admin@example.com',role:'admin',status:'active'}}}))
   await page.goto('/inventory')
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByPlaceholder('Username').fill('playwright-test-user')
-  await page.getByPlaceholder('Password').fill('playwright-test-password')
+  await page.getByLabel('Email').fill('admin@example.com')
+  await page.getByLabel('Password').fill('playwright-test-password')
   await page.getByRole('button',{name:'Sign in'}).click()
   await expect(page).toHaveURL(/\/inventory$/)
   await expect(page.getByRole('tab',{name:'Event operations'})).toBeVisible()
 })
 
 test('dashboard offers a visible Inventory entry',async({page,isMobile})=>{
-  await page.addInitScript(()=>localStorage.setItem('legato-auth','true'))
   await page.route('**/api/**',route=>route.abort())
+  await page.route('**/api/auth/me',route=>route.fulfill({json:{user:{id:'admin-fixture',name:'Test Admin',email:'admin@example.com',role:'admin',status:'active'}}}))
   await page.goto('/')
   if(isMobile) await page.getByRole('button',{name:'Open navigation'}).click()
   const entry=page.getByRole('link',{name:'Open inventory'})

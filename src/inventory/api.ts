@@ -12,9 +12,9 @@ export async function requestInventory(conn:Connection,command?:Command,signal?:
  if(conn.mode==='preview'){
   headers['X-Inventory-Session']=conn.session
   if(conn.token)headers['X-Inventory-Preview-Token']=conn.token
- }else headers.Authorization='Bearer '+conn.token
+ }
  if(command)headers['Content-Type']='application/json'
- const response=await fetch(base+(command?'/commands':''),{method:command?'POST':'GET',headers,body:command?JSON.stringify(command):undefined,signal,cache:'no-store'})
+ const response=await fetch(base+(command?'/commands':''),{method:command?'POST':'GET',headers,body:command?JSON.stringify(command):undefined,signal,credentials:'same-origin',cache:'no-store'})
  const result=await response.json().catch(()=>null)
  if(!response.ok)throw new InventoryApiError(result?.error||`Inventory API unavailable (${response.status}).`,response.status)
  if(!result?.state||!Array.isArray(result.state.items)||!Array.isArray(result.state.events)||!Number.isInteger(result.version))throw new InventoryApiError('Invalid inventory response. Check the preview backend URL.',502)

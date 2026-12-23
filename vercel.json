@@ -10,7 +10,7 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "https://legato-business-tools-backend.vercel.app/api/:path*"
+      "destination": "/api/backend/:path*"
     },
     {
       "source": "/(.*)",

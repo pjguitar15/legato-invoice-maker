@@ -4,6 +4,8 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { FiBarChart2, FiBox, FiCalendar, FiCheckCircle, FiFileText, FiLogOut, FiMapPin, FiMenu, FiMoon, FiSun, FiUsers, FiX, FiList } from 'react-icons/fi'
 import { dashboardUrl, getDashboardView, type ColorMode, type DashboardView } from './businessNavigation'
 
+import { useAuth } from '../auth/context'
+
 const appearanceKey = 'legato-color-mode'
 const palettes = {
   dark: { page: '#0b111b', panel: '#121c2a', soft: '#192536', text: '#f8fafc', muted: '#b4c2d3', border: '#2b3a4b', accent: '#2dd4bf', selected: '#123a3c', selectedText: '#75e9d9', field: '#0e1723', danger: '#fb7185' },
@@ -20,10 +22,13 @@ const views: Array<{ id: DashboardView, label: string, icon: typeof FiList }> = 
 const tools = [
   { id: 'inventory', label: 'Inventory', url: '/inventory', icon: FiBox, aria: 'Open inventory' },
   { id: 'invoice', label: 'Invoice', url: '/invoice-templates', icon: FiFileText, aria: 'Open invoice maker' },
+  { id: 'team', label: 'Team', url: '/team', icon: FiUsers, aria: 'Manage team' },
   { id: 'receipt', label: 'Receipt', url: '/invoice-templates?documentType=acknowledgement-receipt', icon: FiCheckCircle, aria: 'Open acknowledgement receipt maker' },
 ]
 
 export default function BusinessShell() {
+  const { user, logout: signOut } = useAuth()
+  const admin = user?.role === 'admin'
   const location = useLocation()
   const navigate = useNavigate()
   const desktop = useMediaQuery('(min-width: 1024px)')
@@ -32,7 +37,7 @@ export default function BusinessShell() {
   const palette = palettes[colorMode]
   const isReceipt = new URLSearchParams(location.search).get('documentType') === 'acknowledgement-receipt'
   const selected = location.pathname === '/' ? getDashboardView(location.search)
-    : location.pathname === '/inventory' ? 'inventory' : isReceipt ? 'receipt' : 'invoice'
+    : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/team' ? 'team' : isReceipt ? 'receipt' : 'invoice'
   const currentLabel = [...views, ...tools].find(item => item.id === selected)?.label ?? 'Events'
 
   useEffect(() => {
@@ -42,10 +47,8 @@ export default function BusinessShell() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [location.pathname, location.search])
 
-  const logout = () => {
-    localStorage.removeItem('legato-auth')
-    setDrawerOpen(false)
-    navigate('/login', { replace: true })
+  const logout = async () => {
+    try { await signOut(); setDrawerOpen(false); navigate('/login', { replace: true }) } catch { window.alert('Unable to log out. Please retry.') }
   }
 
   const link = (id: string, label: string, url: string, Icon: typeof FiList, aria?: string) => {
@@ -82,11 +85,12 @@ export default function BusinessShell() {
       </Box>
       <Box component='nav' aria-label='Main navigation' sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         <Typography component='span' sx={{ px: 1.4, pb: 0.4, fontSize: 11, fontWeight: 650, color: palette.muted, letterSpacing: '.05em' }}>WORKSPACE</Typography>
-        {views.map(item => link(item.id, item.label, dashboardUrl(item.id), item.icon))}
+        {views.filter(item => admin || ['events','calendar'].includes(item.id)).map(item => link(item.id, item.label, dashboardUrl(item.id), item.icon))}
         <Box sx={{ height: '1px', bgcolor: palette.border, my: 1.5, mx: 1 }} />
         <Typography component='span' sx={{ px: 1.4, pb: 0.4, fontSize: 11, fontWeight: 650, color: palette.muted, letterSpacing: '.05em' }}>BUSINESS TOOLS</Typography>
-        {tools.map(item => link(item.id, item.label, item.url, item.icon, item.aria))}
+        {tools.filter(item => admin || item.id === 'inventory').map(item => link(item.id, item.label, item.url, item.icon, item.aria))}
       </Box>
+      <Typography sx={{ px:1.4, fontSize:13, color:palette.text, fontWeight:650, overflowWrap:'anywhere' }}>{user?.name}</Typography><Typography sx={{ px:1.4, color:palette.muted, fontSize:11, textTransform:'capitalize' }}>{user?.role}</Typography>
       <Box sx={{ borderTop: `1px solid ${palette.border}`, mt: 1, pt: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, color: palette.muted, px: 0.5 }}>
           <FiSun size={17} aria-hidden='true' />
