@@ -1,7 +1,7 @@
 export type Kind = 'individual' | 'quantity' | 'kit' | 'consumable'
 export type Condition = 'good' | 'damaged' | 'repair' | 'retired'
 export type Item = { id: string; code: string; name: string; category: string; kind: Kind; quantity: number; condition: Condition; ownership: 'owned' | 'rented'; supplier?: string; eventId?: string; labelDamaged?: boolean }
-export type Event = { id: string; name: string; start: string; end: string; cancelled?: boolean }
+export type Event = { id: string; name: string; start: string; end: string; cancelled?: boolean; completed?: boolean }
 export type Reservation = { eventId: string; itemId: string; quantity: number }
 export type Action = 'load' | 'pack' | 'checkin' | 'supplierReturn' | 'damage' | 'repair' | 'good' | 'labelDamaged' | 'labelReplaced'
 export type Movement = { id: string; itemId: string; eventId: string; action: Action; quantity: number; vehicle: string; actor: string; timestamp: string; recordedAt?: string; reason: string; method: 'scan' | 'manual' }

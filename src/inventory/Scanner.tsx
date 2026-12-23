@@ -3,9 +3,9 @@ import jsQR from 'jsqr'
 import { Alert, Box, Button, Skeleton, Stack, Typography } from '@mui/material'
 import { FiCamera, FiCheck, FiX } from 'react-icons/fi'
 
-type Props = { onResult:(code:string)=>void; onClose:()=>void; paused:boolean }
+type Props = { onResult:(code:string)=>void; onClose:()=>void; paused:boolean; saved?:boolean }
 
-export default function Scanner({onResult,onClose,paused}:Props){
+export default function Scanner({onResult,onClose,paused,saved=false}:Props){
  const video=useRef<HTMLVideoElement>(null)
  const latest=useRef({onResult,paused})
  useEffect(()=>{latest.current={onResult,paused}},[onResult,paused])
@@ -51,7 +51,7 @@ export default function Scanner({onResult,onClose,paused}:Props){
  return <Stack spacing={1.2}>
   <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",gap:1}}>
    <Typography sx={{fontSize:13,fontWeight:700,display:'flex',alignItems:'center',gap:.8,color:paused?'success.main':'text.primary'}}>
-    {paused?<FiCheck/>:<FiCamera/>}{paused?'Scan paused':'Continuous scanner'}
+    {paused?<FiCheck/>:<FiCamera/>}{saved?'Movement saved':paused?'Scan paused':'Continuous scanner'}
    </Typography>
    <Button size="small" startIcon={<FiX/>} onClick={onClose}>Close camera</Button>
   </Stack>
@@ -61,6 +61,6 @@ export default function Scanner({onResult,onClose,paused}:Props){
    <Box component="video" ref={video} muted playsInline sx={{width:'100%',height:'100%',objectFit:'contain',opacity:paused ? .55 : 1,transition:'opacity .15s'}}/>
    <Box aria-hidden="true" sx={{position:'absolute',width:paused?'min(45%, 92px)':'min(58%, 185px)',aspectRatio:'1',left:'50%',top:'50%',transform:'translate(-50%,-50%)',border:'2px solid',borderColor:paused?'#4ade80':'#fff',borderRadius:3,boxShadow:'0 0 0 1000px #0003',pointerEvents:'none'}}/>
   </Box>
-  <Typography variant="caption" role="status" sx={{color:'text.secondary',textAlign:'center'}}>{paused?'Confirm or skip the selected equipment.':'Point at the QR label, then move to the next item.'}</Typography>
+  <Typography variant="caption" role="status" sx={{color:'text.secondary',textAlign:'center'}}>{saved?'Ready for the next item shortly.':paused?'Confirm or skip the selected equipment.':'Point at the QR label, then move to the next item.'}</Typography>
  </Stack>
 }

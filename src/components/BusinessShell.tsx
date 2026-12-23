@@ -35,9 +35,10 @@ export default function BusinessShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [colorMode, setColorMode] = useState<ColorMode>(() => localStorage.getItem(appearanceKey) === 'light' ? 'light' : 'dark')
   const palette = palettes[colorMode]
+  const scannerPage = location.pathname === '/inventory/scan'
   const isReceipt = new URLSearchParams(location.search).get('documentType') === 'acknowledgement-receipt'
   const selected = location.pathname === '/' ? getDashboardView(location.search)
-    : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/team' ? 'team' : isReceipt ? 'receipt' : 'invoice'
+    : location.pathname.startsWith('/inventory') ? 'inventory' : location.pathname === '/team' ? 'team' : isReceipt ? 'receipt' : 'invoice'
   const currentLabel = [...views, ...tools].find(item => item.id === selected)?.label ?? 'Events'
 
   useEffect(() => {
@@ -113,21 +114,21 @@ export default function BusinessShell() {
       '--legato-page': palette.page, '--legato-panel': palette.panel, '--legato-soft': palette.soft,
       '--legato-text': palette.text, '--legato-muted': palette.muted, '--legato-border': palette.border,
       '--legato-accent': palette.accent, '--legato-field': palette.field, '--legato-danger': palette.danger,
-      '--legato-mobile-header-height': desktop ? '0px' : '62px',
-      minHeight: '100dvh', display: 'grid', gridTemplateColumns: desktop ? '224px minmax(0, 1fr)' : 'minmax(0, 1fr)',
+      '--legato-mobile-header-height': desktop || scannerPage ? '0px' : '62px',
+      minHeight: '100dvh', display: 'grid', gridTemplateColumns: desktop && !scannerPage ? '224px minmax(0, 1fr)' : 'minmax(0, 1fr)',
       bgcolor: palette.page, color: palette.text,
     }}>
       {desktop ? (
-        <Box component='aside' sx={{ position: 'sticky', top: 0, height: '100dvh', bgcolor: palette.panel, borderRight: `1px solid ${palette.border}`, boxSizing: 'border-box', '@media print': { display: 'none' } }}>{sidebar}</Box>
+        <Box component='aside' sx={{ display:scannerPage?'none':undefined, position: 'sticky', top: 0, height: '100dvh', bgcolor: palette.panel, borderRight: `1px solid ${palette.border}`, boxSizing: 'border-box', '@media print': { display: 'none' } }}>{sidebar}</Box>
       ) : (
         <>
-          <Box component='header' sx={{ position: 'sticky', top: 0, zIndex: 30, display: 'flex', alignItems: 'center', gap: 1.25, height: 62, boxSizing: 'border-box', px: 1.5, bgcolor: palette.panel, borderBottom: `1px solid ${palette.border}`, '@media print': { display: 'none' } }}>
+          <Box component='header' sx={{ position: 'sticky', top: 0, zIndex: 30, display: scannerPage?'none':'flex', alignItems: 'center', gap: 1.25, height: 62, boxSizing: 'border-box', px: 1.5, bgcolor: palette.panel, borderBottom: `1px solid ${palette.border}`, '@media print': { display: 'none' } }}>
             <IconButton aria-label='Open navigation' aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} sx={{ color: palette.text, borderRadius: '8px', bgcolor: palette.soft, width: 42, height: 42 }}><FiMenu size={23}/></IconButton>
             <Typography sx={{ fontWeight: 700, fontSize: 16, color: palette.text }}>{currentLabel}</Typography>
             <Box sx={{ flex: 1 }} />
             <Box component='img' src='/legato-logo.png' alt='Legato Sounds and Lights' sx={{ width: 105, height: 28, objectFit: 'contain', filter: colorMode === 'light' ? 'invert(1)' : 'none' }} />
           </Box>
-          <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} slotProps={{ paper: { sx: { width: 'min(280px, 86vw)', bgcolor: palette.panel, color: palette.text, borderRight: `1px solid ${palette.border}` } } }}>{sidebar}</Drawer>
+          <Drawer open={drawerOpen&&!scannerPage} onClose={() => setDrawerOpen(false)} slotProps={{ paper: { sx: { width: 'min(280px, 86vw)', bgcolor: palette.panel, color: palette.text, borderRight: `1px solid ${palette.border}` } } }}>{sidebar}</Drawer>
         </>
       )}
       <Box component='main' sx={{ minWidth: 0, width: '100%', '@media print': { gridColumn: '1 / -1' } }}>

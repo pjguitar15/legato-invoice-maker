@@ -34,6 +34,9 @@ while packing equipment. Optimize for clarity, speed and reliability, not decora
 
 ## Inventory and QR scanning
 
+- Provide a dedicated, distraction-free scanner route with a clear back-to-Inventory action. Hide dashboard totals, catalogue, reservations and the standard navigation while scanning. Keep the action-specific checklist visible alongside the capture workflow.
+- Show only active events in the normal selector; put completed/cancelled events behind a deliberate historical backfill mode. Require a reason for backfills, preserve actual recording time and never allow cancelled events to load out.
+- While a movement is saving, block further input with an accessible modal skeleton. After a confirmed save, show an unmistakable green confirmation, briefly pause before accepting another scan and continue the camera session. A rejected or uncertain save must not show success.
 - Make scanning easy to reach from Inventory. Before recording transport movements, the crew chooses the event, action and vehicle; retain this context throughout a scanning session.
 - Keep the camera open for continuous QR scanning. Pause on a recognized equipment item until the crew confirms or skips it, then resume without reopening the camera.
 - Show the selected equipment clearly. For grouped equipment, allow a single scan followed by an editable whole-number quantity and large increment/decrement buttons. Individually tracked assets use quantity one.

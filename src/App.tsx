@@ -25,6 +25,7 @@ function App() {
     const view = getDashboardView(search)
     const title = pathname === '/' ? view[0].toUpperCase() + view.slice(1)
       : pathname === '/login' ? 'Sign in'
+      : pathname === '/inventory/scan' ? 'Equipment scanner'
       : pathname === '/inventory' ? 'Inventory'
       : pathname === '/team' ? 'Team'
       : pathname === '/set-password' || pathname === '/forgot-password' ? 'Password'
@@ -43,7 +44,7 @@ function App() {
         <Route element={<ProtectedRoute><BusinessShell /></ProtectedRoute>}>
           <Route path='/' element={<Dashboard />} />
           <Route path='/team' element={<Team />} />
-          <Route path='/inventory' element={<Inventory />} />
+          <Route path='/inventory/:mode?' element={<Inventory />} />
           <Route path='/invoice-templates' element={<PackageTemplateSelection />} />
           <Route path='/package/:packageId' element={<CreateInvoice />} />
           <Route path='/package/:packageId/review' element={<ReviewInvoice />} />
